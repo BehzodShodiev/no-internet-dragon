@@ -13,7 +13,7 @@ export const STAGE = {
   volcanoBoss: { key: 'boss', title: 'INFERNO GUNSHIP', boss: true },
   jungle: { key: 'jungle', title: 'JUNGLE RUN', length: [330, 270] },
   thicket: { key: 'thicket', title: 'DEEP THICKET', length: [420, 360] },
-  jungleBoss: { key: 'boss', title: 'GUNSHIP OVER THE CANOPY', boss: true },
+  jungleBoss: { key: 'boss', title: 'CANOPY SHOWDOWN', boss: true },
 };
 
 /**
@@ -48,9 +48,9 @@ export const LEVELS = [
   },
   {
     id: 4, name: 'THORNWOOD', short: 'Jungle', stars: 2, field: 'l4', biome: 'jungle', pace: 1.18, tight: 1, time: 0.09,
-    breath: 0.8, bossCharge: 0.65, rageCrystals: 60, bossMove: 'strafe', since: 20799,
+    breath: 0.8, bossCharge: 0.65, rageCrystals: 60, bossMove: 'strafe', since: 20799, bosses: ['ironhorn', 'gunship'],
     stages: [STAGE.jungle, STAGE.thicket, STAGE.jungleBoss],
-    blurb: 'An old jungle in the morning mist: giant trees to fell, bog pools to clear and pterodactyls under the canopy.',
+    blurb: 'An old jungle in the morning mist: giant trees, bogs, thorn pods, dragonflies and the Ironhorn.',
   },
 ];
 
