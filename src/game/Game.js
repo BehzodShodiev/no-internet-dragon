@@ -816,6 +816,7 @@ export class Game {
       tower: o._spawnStructure('tower'), fuel: o._spawnStructure('fuel'), hedgehog: o._spawnStructure('hedgehog'), building: o._spawnBuilding(),
       car: o._spawnCar(), lava: o._spawnLava(), meteor: o._spawnMeteor(), artillery: o._spawnArtillery(), pillar: o._spawnPillar(),
       boulder: o._spawnBoulder(12), jeep: o._spawnJeep(12), tree: o._spawnTree(), bog: o._spawnBog(),
+      thornpod: o._spawnThornPod(12), vinepod: o._spawnVinePod(), dragonfly: o._spawnDragonfly(12),
       shock: o.spawnShock(0, 10, 0), beam: o.spawnBeam(0, 1.95, 0), ram: o.spawnRam(0, 10, 0),
     };
     const unwarmed = Object.keys(o.pools).filter((k) => !T[k]);
@@ -1852,6 +1853,7 @@ export class Game {
       ptero: [0x6b4a36, 8, 0.2], tower: [0x7a5a3c, 18, 0.3], fuel: [0xd0cbbd, 16, 0.34], building: [0xc9bba4, 28, 0.45],
       car: [0x8a8f96, 12, 0.26], rock: [0x8a5f45, 12, 0.3], hedgehog: [0x55595e, 6, 0.2], shell: [0x553322, 3, 0.1], missile: [0xbbbbbb, 4, 0.12],
       boulder: [0x8a5f45, 14, 0.32], jeep: [0x5b6236, 14, 0.28], tree: [0x5e4632, 14, 0.34],
+      thornpod: [0x5e5a24, 12, 0.24], vinepod: [0xc4521c, 10, 0.2], dragonfly: [0x2a8f8a, 8, 0.16],
     };
     const [c, n, s] = DEB[o.type] || [0x888888, 8, 0.25];
     const h = o.tall ? (o.type === 'building' ? 4.2 : 3.5) : 1.2;
@@ -2916,7 +2918,7 @@ export class Game {
     // chargers kick up a trail of dust, so you can see them coming in fast
     if (this.state === 'running') {
       for (const o of this.obstacles.active) {
-        if ((o.type !== 'boulder' && o.type !== 'jeep') || o.dead || o.x > 90 || Math.random() > dt * 22) continue;
+        if ((o.type !== 'boulder' && o.type !== 'jeep' && o.type !== 'thornpod') || o.dead || o.x > 90 || Math.random() > dt * 22) continue;
         const ash = this.level.biome === 'volcano', earth = this.level.biome === 'jungle';
         this.dust.emit(o.x + o.width * 0.45, 0.25, o.group.position.z + (Math.random() - 0.5) * 1.2, 2 + Math.random() * 3, 0.6 + Math.random(), (Math.random() - 0.5),
           0.8 + Math.random() * 0.5, 0.5, 1.9, ash ? 0.3 : earth ? 0.36 : 0.62, ash ? 0.24 : earth ? 0.3 : 0.54, ash ? 0.22 : earth ? 0.2 : 0.42, 0.5, 2, 0.2, 1);

@@ -47,6 +47,15 @@ export const PIECES = {
     meteorShower,
     { id: 'hopscotch', title: 'LAVA HOPSCOTCH', gapK: 1, items: [{ type: 'lava' }, { type: 'lava' }, { type: 'lava' }, { type: 'lava' }] },
   ],
+  // Thornwood: a run of bog pools, and a grove (a tree each side of a bog); thorn pods roll in threes from loop 2
+  jungle: [
+    { id: 'bogs', title: 'BOG STEPS', gapK: 1, items: [{ type: 'bog' }, { type: 'bog' }, { type: 'bog' }] },
+    { id: 'grove', title: 'THE GROVE', gapK: 1.2, items: [{ type: 'tree' }, { type: 'bog' }, { type: 'tree' }] },
+  ],
+  thicket: [
+    { id: 'grove', title: 'THE GROVE', gapK: 1.2, items: [{ type: 'tree' }, { type: 'bog' }, { type: 'tree' }] },
+    { id: 'burrs', title: 'THORN TUMBLE', gapK: 1.15, minCycle: 1, items: [{ type: 'thornpod' }, { type: 'thornpod' }, { type: 'thornpod' }] },
+  ],
   inferno: [
     { id: 'gate', title: 'FORTRESS GATE', gapK: 1.2, items: [{ type: 'pillar' }, { type: 'hedgehog' }, { type: 'pillar' }] },
     { ...meteorShower, minCycle: 1 },

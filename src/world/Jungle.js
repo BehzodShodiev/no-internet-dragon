@@ -157,6 +157,111 @@ export class Jungle {
     return g;
   }
 
+  // ------------------------------------------------------------------ creatures and seed pods
+  _buildCreatures() {
+    const noise = createNoise(505);
+    const rr = mulberry32(505);
+    // a thorn pod: a ribbed burr with thorns all over (pale tips), rolled at you along the trail
+    const core = blob(0.6, 3, (v) => {
+      const a = Math.atan2(v.z, v.x);
+      v.multiplyScalar(1 + 0.06 * Math.sin(a * 8) + 0.05 * noise.noise3(v.x * 3, v.y * 3, v.z * 3));
+    });
+    setVertexColor(core, 0x5e5a24);
+    const thorns = [];
+    const n = 46, d = new THREE.Vector3(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+    for (let i = 0; i < n; i++) {
+      // spread evenly over the ball (golden spiral)
+      const y = 1 - (2 * (i + 0.5)) / n, r = Math.sqrt(1 - y * y), th = i * 2.39996;
+      d.set(Math.cos(th) * r, y, Math.sin(th) * r);
+      const len = 0.26 + rr() * 0.12;
+      const c = new THREE.ConeGeometry(0.06, len, 5).translate(0, 0.58 + len / 2, 0);
+      const col = new Float32Array(c.attributes.position.count * 3), cc = new THREE.Color();
+      for (let k = 0; k < c.attributes.position.count; k++) {
+        cc.set(0x4a3a1a).lerp(new THREE.Color(0xd8c890), THREE.MathUtils.smoothstep(c.attributes.position.getY(k), 0.6, 0.58 + len));
+        col[k * 3] = cc.r; col[k * 3 + 1] = cc.g; col[k * 3 + 2] = cc.b;
+      }
+      c.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      c.applyQuaternion(q.setFromUnitVectors(up, d));
+      thorns.push(c);
+    }
+    this.thornGeo = mergeLoose([core, ...thorns]);
+
+    // a hanging pod: a ribbed gourd in warm orange with pale spots (it reads against the greens), a stem
+    // and a leafy vine running up into the canopy
+    const pod = blob(1, 3, (v) => {
+      const a = Math.atan2(v.z, v.x);
+      v.multiplyScalar(1 + 0.07 * Math.abs(Math.sin(a * 3)));
+      v.x *= 0.42; v.z *= 0.42; v.y *= v.y > 0 ? 0.3 : 0.26;
+    });
+    const pc = new Float32Array(pod.attributes.position.count * 3), c = new THREE.Color();
+    for (let k = 0; k < pod.attributes.position.count; k++) {
+      const p = pod.attributes.position;
+      const spot = noise.noise3(p.getX(k) * 9, p.getY(k) * 9, p.getZ(k) * 9) > 0.45;
+      c.set(0xc4521c).lerp(new THREE.Color(0xe8a040), THREE.MathUtils.smoothstep(p.getY(k), -0.25, 0.3) * 0.6);
+      if (spot) c.set(0xf2dc96);
+      pc[k * 3] = c.r; pc[k * 3 + 1] = c.g; pc[k * 3 + 2] = c.b;
+    }
+    pod.setAttribute('color', new THREE.BufferAttribute(pc, 3));
+    this.podGeo = mergeLoose([pod, part(new THREE.CylinderGeometry(0.06, 0.1, 0.16, 6), 0x3e5a1c, 0, 0.32, 0)]);
+    const leaves = [];
+    for (let i = 0; i < 9; i++) {
+      const y = 0.6 + i * 1.25, s = i % 2 ? 1 : -1;
+      leaves.push(part(new THREE.CircleGeometry(0.16, 6).scale(1.8, 1, 1).rotateY(Math.PI / 2 + s * 0.6).rotateZ(s * 0.5), i % 3 ? 0x3d6e22 : 0x4f8a2c, s * 0.14, y, 0));
+    }
+    this.vineGeo = mergeLoose([setVertexColor(new THREE.CylinderGeometry(0.045, 0.06, 12, 5, 1, true).translate(0, 6.35, 0), 0x2f4a1a), ...leaves]);
+
+    // a giant dragonfly, nose toward -x: a long banded abdomen, big round eyes, four glassy wings
+    const body = [];
+    body.push(part(new THREE.SphereGeometry(0.2, 10, 8).scale(1.3, 1, 1), 0x1d6f74, 0, 0, 0)); // thorax
+    for (let i = 0; i < 9; i++) {
+      const r = 0.075 - i * 0.004;
+      body.push(part(new THREE.CylinderGeometry(r, r * 0.92, 0.13, 7).rotateZ(Math.PI / 2), i % 2 ? 0x13474c : 0x2a8f8a, 0.3 + i * 0.13, 0.02 - i * 0.004, 0));
+    }
+    body.push(part(new THREE.SphereGeometry(0.12, 10, 8), 0x2d9b94, -0.27, 0.03, 0)); // head
+    for (const z of [-0.09, 0.09]) body.push(part(new THREE.SphereGeometry(0.1, 10, 8), 0x7ee05a, -0.31, 0.07, z)); // eyes
+    this.flyBody = mergeLoose(body);
+    const wing = new THREE.CircleGeometry(0.46, 20).scale(0.27, 1, 1).translate(0, 0.46, 0).rotateX(Math.PI / 2); // 0.9 long, along +z
+    this.flyWing = wing;
+  }
+
+  makeThornPod() {
+    this.thornGeo || this._buildCreatures();
+    const m = new THREE.Mesh(this.thornGeo, this.leafMat);
+    m.castShadow = m.receiveShadow = true;
+    return m;
+  }
+
+  makeVinePod() {
+    this.podGeo || this._buildCreatures();
+    const g = new THREE.Group();
+    const pod = new THREE.Mesh(this.podGeo, this.leafMat), vine = new THREE.Mesh(this.vineGeo, this.leafMat);
+    pod.castShadow = vine.castShadow = true;
+    g.add(pod, vine);
+    g.userData = { pod, vine };
+    return g;
+  }
+
+  /** mats: { body (rimmed by Obstacles so it reads against any sky), wing } */
+  makeDragonfly(mats) {
+    this.flyBody || this._buildCreatures();
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(this.flyBody, mats.body);
+    body.castShadow = true;
+    g.add(body);
+    const wings = [];
+    for (const [x, s] of [[-0.06, 1], [-0.06, -1], [0.12, 1], [0.12, -1]]) {
+      const w = new THREE.Mesh(this.flyWing, mats.wing);
+      w.position.set(x, 0.12, 0);
+      w.scale.set(1, 1, s * (x < 0 ? 0.95 : 0.85));
+      w.rotation.y = s * (x < 0 ? -0.18 : 0.22); // the fore wings sweep forward, the hind ones back
+      g.add(w);
+      wings.push({ w, s, ph: x < 0 ? 0 : 1.1 });
+    }
+    g.scale.setScalar(1.25); // larger than life so it reads in 2D (its hitbox is the smaller, unscaled body)
+    g.userData = { wings };
+    return g;
+  }
+
   update(time) {
     this.uniforms.uTime.value = time;
   }
