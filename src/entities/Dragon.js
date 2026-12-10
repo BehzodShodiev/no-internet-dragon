@@ -62,7 +62,8 @@ export class Dragon {
    * variant: 'kaiju' (the crystal-backed lizard), 'ghidorah' (the Jade Hydra: three heads, wings, horns), 'rex'
    * (big head, tiny arms, no plates; with a second, voxel look that its Pixel skin shows) or 'ramhead' (a stocky brute
    * with a dome of bone for a skull, curling horns and bone studs down its back; its smash is a headbutt) or
-   * 'dunegolem' (a giant of packed sand, lumpy, with sandstone slabs down its back and light glowing in its cracks).
+   * 'dunegolem' (a giant of packed sand, lumpy, with sandstone slabs down its back and light glowing in its cracks) or
+   * 'geode' (a beast of grey rock split open along its spine like a geode, glowing crystals inside the split).
    * detail: 'std', or 'hd' for the Very High model (the Kaiju and the Hydra, HD_VARIANTS): same skeleton, animation and hitboxes,
    * with real anatomy, a carved head and more back crystals.
    */
@@ -70,6 +71,7 @@ export class Dragon {
     this.variant = variant;
     this.ram = variant === 'ramhead';
     this.golem = variant === 'dunegolem';
+    this.geode = variant === 'geode';
     this.detail = HD_VARIANTS.has(variant) ? detail : 'std';
     this.group = new THREE.Group();
     this.group.name = 'dragon';
@@ -269,11 +271,12 @@ export class Dragon {
     const hydra = this.variant === 'ghidorah';
     const ram = this.ram; // Ramhead: slate hide, a sandy belly, bone dome, horns and studs
     const golem = this.golem; // the Dune Golem: ochre sand, paler underneath, sandstone slabs
-    const backCol = new THREE.Color(rex ? 0x3a4622 : hydra ? 0x173d31 : ram ? 0x47433d : golem ? 0x8a683d : 0x384038);
-    const midCol = new THREE.Color(rex ? 0x5c6b2e : hydra ? 0x2a6650 : ram ? 0x6b645a : golem ? 0xb08a57 : 0x4a524a);
-    const bellyCol = new THREE.Color(rex ? 0xc4925a : hydra ? 0xb3c294 : ram ? 0xc9b58f : golem ? 0xd8bf8b : 0xa39883);
-    // the Dune Golem's body is sculpted rather than smooth: slow lumps, as if packed by hand
-    const lump = (t, a) => (golem ? 1 + 0.05 * Math.sin(t * 47 + a * 2.3) * Math.sin(t * 13 - a * 4.1) : 1);
+    const geode = this.geode; // Geode: grey rock, lips of stone along the spine, crystals inside
+    const backCol = new THREE.Color(rex ? 0x3a4622 : hydra ? 0x173d31 : ram ? 0x47433d : golem ? 0x8a683d : geode ? 0x4d4a47 : 0x384038);
+    const midCol = new THREE.Color(rex ? 0x5c6b2e : hydra ? 0x2a6650 : ram ? 0x6b645a : golem ? 0xb08a57 : geode ? 0x6f6a64 : 0x4a524a);
+    const bellyCol = new THREE.Color(rex ? 0xc4925a : hydra ? 0xb3c294 : ram ? 0xc9b58f : golem ? 0xd8bf8b : geode ? 0x9c958a : 0xa39883);
+    // the Dune Golem's (and more gently Geode's) body is sculpted rather than smooth: slow lumps
+    const lump = (t, a) => (golem || geode ? 1 + (golem ? 0.05 : 0.035) * Math.sin(t * 47 + a * 2.3) * Math.sin(t * 13 - a * 4.1) : 1);
     const stripe = (t, c) => (rex ? 1 - 0.55 * smooth(-0.2, 0.5, c) * smooth(0.25, 0.75, Math.sin(t * 92)) * smooth(0.04, 0.2, t) : 1);
     const mouthCol = new THREE.Color(0x4a1414);
     const gumCol = new THREE.Color(0x7a2a2a);
@@ -288,7 +291,7 @@ export class Dragon {
         const ry = profile(tk, RY, t), rz = profile(tk, RZ, t);
         const c = Math.cos(a), s = Math.sin(a);
         const k = lump(t, a);
-        out.x = s * rz * (1 - 0.12 * Math.max(0, c)) * (ram || golem ? 1.1 : 1) * k; // Ramhead and the Golem are broader (not taller)
+        out.x = s * rz * (1 - 0.12 * Math.max(0, c)) * (ram || golem || geode ? 1.1 : 1) * k; // Ramhead and the Golem are broader (not taller)
         out.y = c * ry * (c < 0 ? 1.04 : 1) * k;
       },
       color: (t, a, out) => {
@@ -378,7 +381,7 @@ export class Dragon {
         points: [sh, el, hand],
         segments: 14, radial: 10, uvScale: [0.6, 0.5],
         sideHint: V(0, 0, 1),
-        section: (t, a, out) => { const r = (rex ? 0.1 : ram ? 0.18 : golem ? 0.19 : 0.15) * (1 - (golem ? 0.3 : 0.45) * t); out.x = Math.sin(a) * r; out.y = Math.cos(a) * r; },
+        section: (t, a, out) => { const r = (rex ? 0.1 : ram || geode ? 0.18 : golem ? 0.19 : 0.15) * (1 - (golem ? 0.3 : 0.45) * t); out.x = Math.sin(a) * r; out.y = Math.cos(a) * r; },
         color: (t, a, out) => out.copy(midCol),
         skin: () => [B.chest, 0, 1, 0],
         capEnd: true,
@@ -557,7 +560,7 @@ export class Dragon {
     }
     return { skull, jaw, teeth, eyes, bone };
     };
-    const { skull, jaw, teeth, eyes, bone } = makeHead(mainToWorld, B.head, B.jaw, this.variant === 'ghidorah', ram, ram || golem);
+    const { skull, jaw, teeth, eyes, bone } = makeHead(mainToWorld, B.head, B.jaw, this.variant === 'ghidorah', ram, ram || golem || geode);
 
     // ---------------- the Jade Hydra: side necks and heads, wings, a ridge of spines ----------------
     if (hydra) {
@@ -568,9 +571,10 @@ export class Dragon {
     }
 
     // ---------------- back crystals (the Kaiju only), bone studs (Ramhead) ----------------
-    const plates = this.variant === 'kaiju' ? this._buildCrystals() : null;
+    const plates = this.variant === 'kaiju' ? this._buildCrystals() : geode ? this._buildCrystals(false, true) : null;
     if (ram) teeth.push(this._buildStuds());
     if (golem) bone.push(this._buildSlabs(backCol));
+    if (geode) bone.push(this._buildSlabs(backCol.clone().multiplyScalar(0.85), true));
 
     const legs = [legGeo(B.thighR, HIP_Z), legGeo(B.thighL, -HIP_Z)];
     // the Pixel skin: the same model rebuilt from cubes (before the parts are merged)
@@ -1244,13 +1248,13 @@ export class Dragon {
    * and small ones down to the tail tip. Each cluster carries its place on the spine (aPlateT), which
    * gives it its own twinkle in the plate shader.
    */
-  _buildCrystals(hd = false) {
+  _buildCrystals(hd = false, geode = false) {
     const tk = this.tk;
     const geos = [];
     const P = new THREE.Vector3(), T = new THREE.Vector3(), N = new THREE.Vector3();
     const Z = V(0, 0, 1);
     let seed = hd ? 2000 : 1000;
-    const place = (t, size, lateral, tiltOut, extra) => {
+    const place = (t, size, lateral, tiltOut, extra, sink = 0.8) => {
       const ry = profile(tk, RY, t), rz = profile(tk, RZ, t);
       this.curve.getPointAt(t, P);
       this.curve.getTangentAt(t, T);
@@ -1261,7 +1265,7 @@ export class Dragon {
       g.rotateX(tiltOut);
       g.rotateZ(Math.atan2(T.y, T.x));
       const a = lateral * 0.62;
-      const off = N.clone().multiplyScalar(Math.cos(a) * ry * 0.8).add(Z.clone().multiplyScalar(Math.sin(a) * rz * 0.85));
+      const off = N.clone().multiplyScalar(Math.cos(a) * ry * sink).add(Z.clone().multiplyScalar(Math.sin(a) * rz * 0.85));
       g.translate(P.x + off.x, P.y + off.y, P.z + off.z);
       const sk = this.spineSkin(t);
       const si = new Uint16Array(p.count * 4), sw = new Float32Array(p.count * 4);
@@ -1270,6 +1274,15 @@ export class Dragon {
       g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
       geos.push(g);
     };
+    // Geode: one row of small clusters sunk into the split along its spine
+    if (geode) {
+      const t0 = tk[1], t1 = (tk[8] + tk[9]) / 2;
+      for (let i = 0; i < 16; i++) {
+        const k = i / 15;
+        place(t0 + (t1 - t0) * k, 0.3 + 0.36 * Math.sin(k * Math.PI), 0, 0, 2, 0.86);
+      }
+      return mergeGeometries(geos, false);
+    }
     // small single shards down to the tail tip
     if (hd) for (let i = 0; i < 5; i++) place(tk[0] + 0.015 + (tk[1] - 0.03 - tk[0] - 0.015) * (i / 4), 0.16 + 0.04 * i, 0, 0, 0);
     // the main row, along the spine
@@ -1298,14 +1311,14 @@ export class Dragon {
    * The Dune Golem: a ridge of tilted sandstone slabs down the back (in the hide's material, so they take its texture and
    * the skin's colours), skinned to the spine like the Kaiju's crystals.
    */
-  _buildSlabs(col) {
+  _buildSlabs(col, lips = false) {
     const tk = this.tk;
     const geos = [];
     const P = new THREE.Vector3(), T = new THREE.Vector3(), N = new THREE.Vector3();
     const Z = V(0, 0, 1);
     const rnd = mulberry32(4242);
     const dark = col.clone().multiplyScalar(0.8);
-    const place = (t, size, a, lean) => {
+    const place = (t, size, a, lean, out = 0) => {
       const ry = profile(tk, RY, t), rz = profile(tk, RZ, t) * 1.1;
       this.curve.getPointAt(t, P);
       this.curve.getTangentAt(t, T);
@@ -1320,7 +1333,7 @@ export class Dragon {
       const c = new Float32Array(n * 3);
       for (let i = 0; i < n; i++) { const f = 0.85 + 0.3 * rnd(); c[i * 3] = dark.r * f; c[i * 3 + 1] = dark.g * f; c[i * 3 + 2] = dark.b * f; }
       g.setAttribute('color', new THREE.BufferAttribute(c, 3));
-      g.rotateX(a);
+      g.rotateX(a + out);
       g.rotateZ(Math.atan2(T.y, T.x));
       const off = N.clone().multiplyScalar(Math.cos(a) * ry * 0.9).add(Z.clone().multiplyScalar(Math.sin(a) * rz * 0.9));
       g.translate(P.x + off.x, P.y + off.y, P.z + off.z);
@@ -1332,6 +1345,14 @@ export class Dragon {
       geos.push(g);
     };
     const t0 = tk[1], t1 = (tk[8] + tk[9]) / 2;
+    if (lips) {
+      // Geode: two rows of broken stone leaning apart, the split between them showing the crystals
+      for (let i = 0; i < 15; i++) {
+        const k = i / 14, t = t0 + 0.02 + (t1 - t0 - 0.04) * k, size = 0.11 + 0.11 * Math.sin(k * Math.PI);
+        for (const s of [1, -1]) place(t + 0.006 * s, size, s * 0.36, 0.1, s * 0.55);
+      }
+      return mergeGeometries(geos.map(clean), false);
+    }
     for (let i = 0; i < 12; i++) {
       const k = i / 11;
       place(t0 + (t1 - t0) * k, 0.13 + 0.17 * Math.sin(k * Math.PI), 0, 0.35);

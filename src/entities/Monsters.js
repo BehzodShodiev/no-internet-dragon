@@ -146,6 +146,29 @@ export const MONSTERS = [
       },
     ]),
   },
+  {
+    id: 'geode', name: 'Geode', variant: 'geode', voice: 0.9, sound: { roar: 'growl', breath: 'atomic' },
+    attackName: 'GEODE BEAM', trait: 'field', since: 20798,
+    note: 'A beast of grey rock split open along its spine like a geode, crystals glowing inside the split. CRYSTAL FIELD: everything its beam burns leaves crystals behind, and its Kaiju Rage pulls crystals in from twice as far. Those crystals are an edge: score ×0.9.',
+    goal: { stat: 'rages', need: 15, text: 'Unleash Kaiju Rage 15 times in total' },
+    skins: looks({
+      // plate: the crystals in the split; glow: their light
+      id: 'geode', name: 'Amethyst', note: 'Grey rock, violet crystals, a violet beam', swatch: 0x6f6a64,
+      skin: [1, 1, 1], plate: [1.5, 1.1, 1.9], glow: 0xb06aff, eye: 0xd9b0ff, crack: 0x000000, metal: 0, rough: 0.95,
+      beam: [[1.2, 0.4, 2.2], [3.0, 2.4, 3.4]], spark: [2.4, 1.2, 3.4], hitX: 1, score: 0.9,
+    }, [
+      {
+        id: 'geode-citrine', name: 'Citrine', note: 'Sandstone rock, golden crystals', swatch: 0x9a7a4a, earn: mastery('m_geode', 1500, 'Geode'),
+        skin: [1.35, 1.1, 0.8], plate: [2.0, 1.6, 0.7], glow: 0xffc23a, eye: 0xffe14a,
+        beam: [[2.0, 1.3, 0.15], [3.4, 3.0, 1.4]], spark: [3.2, 2.4, 0.5],
+      },
+      {
+        id: 'geode-ice', name: 'Ice Quartz', note: 'Blue-grey rock, ice-blue crystals', swatch: 0x5a6878, earn: mastery('m_geode', 4000, 'Geode'),
+        skin: [0.85, 0.95, 1.2], plate: [1.5, 1.9, 2.2], glow: 0x8ae6ff, eye: 0xc0f4ff,
+        beam: [[0.5, 1.4, 2.2], [2.6, 3.2, 3.4]], spark: [1.6, 2.8, 3.4],
+      },
+    ]),
+  },
 ];
 
 // earned looks are cosmetic: the build and score factor of the monster's own look

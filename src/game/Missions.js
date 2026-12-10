@@ -64,6 +64,7 @@ export const MISSIONS = [
   life('dive3', 2, 'As Storm Wing: smash something with 3 Sonic Dives', 'dive', 3, { monster: 'stormwing' }),
   run('quake10', 2, 'As the Rex: skewer 10 things with the Tooth Quake in one run', 'burn', 10, { monster: 'rex' }),
   run('bash5', 2, 'As Ramhead: headbutt through 5 rocks or steel barriers in one run', 'smash', 5, { types: ['rock', 'hedgehog'], monster: 'ramhead' }),
+  life('field30', 2, 'As Geode: leave 30 crystals with Crystal Field', 'field', 30, { monster: 'geode' }),
   best('golem5k', 2, 'As the Dune Golem: score 5,000 in one run', 'score', 5000, { monster: 'dunegolem' }),
   // tier 3
   best('mult5', 3, 'Reach a ×5 combo', 'mult', 5),

@@ -57,9 +57,10 @@ export class Crystals {
   /**
    * Moves crystals with the ground and tests them against the dragon's hitboxes.
    * Calls onPick(item) for each one collected and onMiss(item) for each that slips behind the dragon.
-   * magnet (0..1) pulls nearby crystals in, during Kaiju Rage.
+   * magnet (0..1) pulls nearby crystals in, during Kaiju Rage. homeY: the monster's height above the ground, so pulled
+   * crystals home in on it in the air too (aimed at the ground, they passed under a gliding Moth Queen and broke the combo).
    */
-  update(dt, speed, boxes, n, { magnet = 0, onPick, onMiss } = {}) {
+  update(dt, speed, boxes, n, { magnet = 0, homeY = 0, reach = 9, onPick, onMiss } = {}) {
     let rear = Infinity;
     for (let i = 0; i < n; i++) rear = Math.min(rear, boxes[i][0]);
     const items = this.items;
@@ -68,10 +69,10 @@ export class Crystals {
       c.x -= speed * dt;
       c.t += dt;
       const pull = Math.max(magnet, c.mag);
-      if (pull > 0 && c.x < (c.mag ? 45 : 9) && c.x > rear - 1) {
+      if (pull > 0 && c.x < (c.mag ? 45 : reach) && c.x > rear - 1) {
         const k = 1 - Math.exp(-dt * 9 * pull);
         c.x += (0.6 - c.x) * k;
-        c.y += (1.6 - c.y) * k;
+        c.y += (1.6 + homeY - c.y) * k;
       }
       let hit = false;
       if (n && c.x < 4 && c.x > rear - R) {

@@ -5,7 +5,7 @@ const KEY = 'dragon.progress';
 // with that monster (its mastery, which unlocks its looks); bestL1-3: the best score in one run of each level (normal
 // runs, not the Daily or the modes). Like every stat they only grow and merge by the larger value.
 export const STATS = ['runs', 'crystals', 'gunships', 'smashes', 'rages', 'closeCalls', 'bestScore', 'dailies', 'lastDaily',
-  'xp', 'missions', 'm_kaiju', 'm_ghidorah', 'm_mothra', 'm_stormwing', 'm_rex', 'm_ramhead', 'm_dunegolem', 'bestL1', 'bestL2', 'bestL3'];
+  'xp', 'missions', 'm_kaiju', 'm_ghidorah', 'm_mothra', 'm_stormwing', 'm_rex', 'm_ramhead', 'm_dunegolem', 'm_geode', 'bestL1', 'bestL2', 'bestL3'];
 
 /** Kaiju XP from level k to level k + 1: 200, 300, 400… */
 export const levelStep = (k) => 100 + 100 * k;

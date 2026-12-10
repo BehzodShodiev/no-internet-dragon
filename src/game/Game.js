@@ -11,7 +11,7 @@ import { Dragon, DRAGON_SCALE, HD_VARIANTS } from '../entities/Dragon.js';
 import { Moth } from '../entities/Moth.js';
 import { StormWing } from '../entities/StormWing.js';
 import { Obstacles, SMASH, SILENT, TALL } from '../entities/Obstacles.js';
-import { TRAITS, BREATH_TIME, DIVE_FALL, DIVE_WINDOW, BASH, SAND } from './Traits.js';
+import { TRAITS, BREATH_TIME, DIVE_FALL, DIVE_WINDOW, BASH, SAND, FIELD } from './Traits.js';
 import { Crystals } from '../entities/Crystals.js';
 import { Gunship } from '../entities/Boss.js';
 import { Dreadnought } from '../entities/Dreadnought.js';
@@ -2667,6 +2667,8 @@ export class Game {
           }
           this._explode(o);
           burned++;
+          // CRYSTAL FIELD (Geode): two bonus crystals where it stood
+          if (this.monster.trait === 'field') for (const dx of FIELD.drop) this.crystals.add(o.x + dx, 1.0, 0, true);
         }
       }
       if (burned) {
@@ -2676,6 +2678,7 @@ export class Game {
         this.breathKills += burned;
         if (before < 3 && this.breathKills >= 3) this._popup(`MULTI-BURN ×${this.breathKills}`, mouth.x + 6, mouth.y + 2.4, 'close');
         this._event('burn', burned);
+        if (this.monster.trait === 'field') this._event('field', burned * FIELD.drop.length);
         this._event('burnOne', this.breathKills);
       }
       if (boss.state === 'fight' && !this.bossHitThisBreath && breathAmt > 0.5) {
@@ -2825,6 +2828,8 @@ export class Game {
       }
     }
     this._crystalOpts.magnet = this.rageK;
+    this._crystalOpts.homeY = this.y;
+    this._crystalOpts.reach = this.monster.trait === 'field' ? FIELD.reach : 9;
     this.crystals.update(dt, this.speed, this.boxes, this.state === 'running' ? n : 0, this._crystalOpts);
 
     // projectile trails and incoming-fire warnings
@@ -2914,6 +2919,9 @@ export class Game {
       this.magnetT -= dt;
       for (const c of this.crystals.items) c.mag = 1; // every crystal ahead homes in
     }
+    // a glide carries the Moth Queen above the crystal arcs (they follow the normal jump): the crystals passing just
+    // under her wings drift up to her, so gliding doesn't cost her the combo (it did: the bot lost a quarter of its points)
+    if (this.gliding) for (const c of this.crystals.items) if (!c.mag && c.x > -1 && c.x < 4 && c.y < this.y + 2.4) c.mag = 1;
     if (this.blastLightT > 0) {
       this.blastLightT -= dt;
       this.blastLight.position.x -= this.speed * dt;

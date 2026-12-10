@@ -118,6 +118,7 @@ Everyone starts with the **Kaiju** (a giant lizard with crystals growing from it
 | **Rex** | from the start (new players begin with it) | a tyrant lizard with a huge head, tiny arms and no plates. Two skins: **Pixel** (the default: the model rebuilt from cubes by `Voxel.js`) and **Classic** (smooth, olive with tiger stripes). Its attack is the **Tooth Quake**: instead of a beam, a wave of giant teeth erupts from the ground ahead of it (cube teeth for Pixel, sculpted fangs for Classic, `world/Teeth.js`) and skewers what is in the way. It hits exactly what the beam would, so scores compare fairly. Both skins share the Kaiju's skeleton and play identically |
 | **Ramhead** | smash 300 things in total | a stocky brute: slate hide with a sandy belly, a dome of bone for a skull ringed by knobs, two curling ridged horns and a spiked ridge of bone studs down its back; a blunt, boxy head. Its smash is a headbutt and its breath the amber **Quake Roar**. Hitbox 100%; its longer reach is an edge, so score ×0.95 |
 | **Dune Golem** | score 8,000 in one Desert run (your best counts, from this browser or the board) | a giant of packed desert sand: a lumpy, hand-packed ochre body lit from inside (amber light in its cracks), a ridge of tilted sandstone slabs down its back, no teeth. Its breath is the **Sandblast**. Hitbox 100%; its safety net is an edge, so score ×0.85 |
+| **Geode** | unleash Kaiju Rage 15 times in total | a beast of grey rock split open along its spine like a geode: two rows of broken stone lips with violet crystals glowing between them, a lumpy rock body, blunt teeth. Its breath is the violet **Geode Beam**. Hitbox 100%; its extra crystals are an edge, so score ×0.9 |
 
 **Signature abilities** (`src/game/Traits.js`, on the buttons you already use; all optional, and the hitbox heights never change):
 
@@ -128,11 +129,14 @@ Everyone starts with the **Kaiju** (a giant lizard with crystals growing from it
 | Moth Queen | **Scale Storm** | her wing-dust beam lasts 1.6 s and sweeps up every crystal it touches (on top of the glide) |
 | Storm Wing | **Sonic Dive** | in mid-air hold duck to plunge (gravity ×4.2); the boom on landing shatters smashable things just ahead (not tall ones) |
 | Dune Golem | **Sandform** | the first hit in each stage turns it into a cloud of sand instead of ending the run, and it re-forms a moment later; for 1.3 s obstacles pass through it (nothing breaks, nothing scores, no close calls) and the combo is lost. Never in Bootcamp; the bot matrix counts a save as a death (`SAND` in `Traits.js`) |
+| Geode | **Crystal Field** | everything its beam burns leaves two bonus crystals where it stood (skipping them never breaks the combo), and its Kaiju Rage pulls crystals in from 18 units instead of 9 (`FIELD` in `Traits.js`) |
 | Ramhead | **Skull Bash** | its headbutt also breaks rocks and steel barriers (15 points each), reaches 35% farther and recovers after a miss in 0.25 s instead of 0.38 s (`BASH` in `Traits.js`) |
 
 The autopilot never uses the active ones (it jumps only from the ground and breathes only at a full meter), so the bot matrix still checks the plain game. A one-time tip teaches each.
 
-Every monster has the Kaiju's hitbox heights (running, ducking and in the air), so size never makes anything easier or harder to clear; only the width varies. More are planned; see `docs/ROADMAP.md`.
+Every monster has the Kaiju's hitbox heights (running, ducking and in the air), so size never makes anything easier or harder to clear; only the width varies.
+
+**Balance** (2026-12-10, roster part 5): the bot matrix's points per game second for each monster, before its score factor, against the Kaiju: Jade Hydra +2.1%, Storm Wing −3.1%, Rex −0.2%, Ramhead −0.1%, Dune Golem −2.7%, Geode +1.6%, Moth Queen −6.6%. The factors (Moth Queen ×0.9, Ramhead ×0.95, Dune Golem ×0.85, Geode ×0.9) only price each monster's edge, which the bot doesn't use. The Moth Queen used to score a third less: a glide carried her above the crystal arcs, breaking her combo. Crystals now drift up to her while she glides, and pulled crystals (Rage, MAGNET) home in on the monster in the air instead of at the ground. More are planned; see `docs/ROADMAP.md`.
 
 Names are original: the roster and skins avoid film-franchise names (internal ids such as `ghidorah` and `mothra` stay, because players' saved progress and leaderboard rows store them).
 

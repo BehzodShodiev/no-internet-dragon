@@ -33,6 +33,12 @@ export const TRAITS = {
     key: 'The first hit in each stage turns it to sand instead of ending the run: it re-forms a moment later.',
     touch: 'The first hit in each stage turns it to sand instead of ending the run: it re-forms a moment later.',
   },
+  // Geode: everything its breath burns leaves crystals behind, and its Kaiju Rage pulls crystals from twice as far
+  field: {
+    name: 'CRYSTAL FIELD',
+    key: 'Everything its Geode Beam burns leaves two crystals behind, and its Kaiju Rage pulls crystals in from twice as far.',
+    touch: 'Everything its Geode Beam burns leaves two crystals behind, and its Kaiju Rage pulls crystals in from twice as far.',
+  },
   // Storm Wing: hold duck in mid-air to dive; the sonic boom on landing shatters what is just ahead
   dive: {
     name: 'SONIC DIVE',
@@ -45,6 +51,8 @@ export const TRAITS = {
 export const BASH = { reach: 1.35, miss: 0.25, breaks: { rock: 15, hedgehog: 15 } };
 /** SANDFORM (the Dune Golem): seconds as a cloud of sand, and seconds that obstacles pass through it (no points, no close calls). */
 export const SAND = { scatter: 0.55, ghost: 1.3 };
+/** CRYSTAL FIELD (Geode): crystals left by each thing burned (bonus ones: skipping them costs nothing), and the Rage magnet's reach. */
+export const FIELD = { drop: [-0.6, 0.6], reach: 18 };
 /** Breath duration in seconds for a trait (others use the default). */
 export const BREATH_TIME = { scale: 1.6 };
 /** Gravity multiplier while diving (Storm Wing), instead of the fast fall's. */
