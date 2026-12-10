@@ -135,6 +135,28 @@ const kept = await s.evaluate(`(() => { const p = window.__game.progress; const 
 check('purchase kept after a reload', kept.owned && kept.balance === 700, JSON.stringify(kept));
 check('purchases merge (spent: larger, owned: union)', kept.mergedSpent === 300 && kept.mergedOwned === 'dune,midnight', JSON.stringify(kept));
 
+// 8. Kaiju XP, mastery and missions: a mission finished in a tab that closed mid-run pays on the next load, mastery
+// unlocks a look that can't be bought, and the XP reaches the row
+await open({});
+await s.evaluate(`(() => { localStorage.setItem('dragon.progress', JSON.stringify({ stats: { crystals: 50, gunships: 5, xp: 300, m_ghidorah: 1400 }, unlocked: ['kaiju', 'ghidorah'] }));
+  localStorage.setItem('dragon.missions', JSON.stringify({ v: 1, swap: -1, slots: [{ id: 'tank3', n: 3, done: true, by: 'ghidorah' }, { id: 'close3', n: 0 }] }));
+  localStorage.setItem('dragon.monster', 'ghidorah'); return true; })()`);
+await s.send('Page.reload', {});
+await sleep(500);
+await s.waitState('title', 90000);
+for (let i = 0; i < 40 && (await s.evaluate('window.__game.board.status')) !== 'ready'; i++) await sleep(150);
+const xp = await s.evaluate(`(() => { const g = window.__game, p = g.progress;
+  const ember = g.monster.skins.findIndex((k) => k.id === 'hydra-ember');
+  const r = { xp: p.stats.xp, mastery: p.stats.m_ghidorah, missions: p.stats.missions, slots: g.missions.slots.length,
+    owned: p.owns(g.monster.skins[ember]), list: document.querySelectorAll('.missions.in-card .mi-list li').length };
+  r.spent0 = p.spent; g.selectSkin(ember); g.buySkin(); r.spent = p.spent; r.tried = g.skin.id;
+  return JSON.stringify(r); })()`).then((j) => JSON.parse(j));
+check('a finished mission pays on load', xp.xp === 500 && xp.mastery === 1600 && xp.missions === 1 && xp.slots === 3 && xp.list === 3, JSON.stringify(xp));
+check('mastery unlocks a look that is not sold', xp.owned && xp.spent === xp.spent0 && xp.tried === 'hydra-ember', JSON.stringify(xp));
+await s.evaluate("(async () => { const g = window.__game; g.board.syncProgress(g.progress.toJSON()); await g.board._writing; return 1; })()");
+r = await row();
+check('XP and mastery reach the row', r?.progress?.stats?.xp === 500 && r.progress.stats.m_ghidorah === 1600, JSON.stringify(r?.progress?.stats));
+
 await s.close();
 await close();
 console.log(fails ? `\n${fails} check(s) failed` : '\nall data checks passed');

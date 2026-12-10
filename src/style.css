@@ -617,9 +617,40 @@ kbd {
   cursor: pointer;
 }
 .board-tabs button[aria-selected='true'] { background: rgba(255, 255, 255, 0.9); color: #111; }
-@media (max-height: 820px) {
-  #title-screen .try, #title-screen ul, .online, .tips { display: none; }
+/* The title card gives way as the screen gets shorter, least needed first, so the Run button stays on screen:
+   the intro lines, then the tips and online line, then the controls (also in Settings, and taught by Bootcamp),
+   the level blurb, then the icon, the offline line and the skin details. (The #title-screen prefix: these must
+   beat the plain rules for these elements, some of which come later in this file.) */
+@media (max-height: 1100px) { #title-screen .try, #title-screen ul { display: none; } }
+@media (max-height: 1000px) {
+  #title-screen .tips, #title-screen .online { display: none; }
+  #title-screen .dino { width: 56px; height: 56px; margin-bottom: 10px; }
 }
+@media (max-height: 820px) {
+  #title-screen .keys { display: none; }
+  #title-screen .dino { width: 44px; height: 44px; margin-bottom: 8px; }
+  #title-screen h1 { font-size: 24px; margin-bottom: 8px; }
+  #title-screen .err { margin-bottom: 14px; }
+}
+@media (max-height: 760px) {
+  #title-screen .lvl-blurb, #title-screen .err, #title-screen .skin-info, .dc-body small, .mode-card small { display: none; }
+  #title-screen .levels { margin-bottom: 12px; }
+}
+@media (max-height: 700px) { #title-screen .dino { display: none; } }
+/* and if it still doesn't fit, it scrolls inside instead of running off the screen under the top bar */
+#title-screen .card { max-height: 100%; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.25) transparent; }
+/* phones on their side: two columns (levels and modes; missions, monster and Run), the leaderboard behind its button */
+@media (max-height: 560px) and (min-width: 700px) {
+  #title-screen .card { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 16px; align-items: start; }
+  #title-screen .card > h1 { grid-area: 1 / 1 / 2 / 3; }
+  #title-screen .card > .levels { grid-area: 2 / 1; }
+  #title-screen .card > #btn-daily { grid-area: 3 / 1; }
+  #title-screen .card > .modes { grid-area: 4 / 1; }
+  #title-screen .card > #btn-start { grid-area: 2 / 2; align-self: center; justify-self: start; }
+  #title-screen .card > .missions { grid-area: 3 / 2; }
+  #title-screen .card > .skins-row { grid-area: 4 / 2; }
+}
+@media (max-height: 450px) { .title-side { display: none; } }
 
 .tips { margin: 20px 0 0; display: flex; gap: 10px; align-items: flex-start; font-size: 13px; line-height: 1.5; color: var(--ink-dim); }
 .tips .gem { margin-top: 3px; }
@@ -976,3 +1007,71 @@ kbd {
 .mode-card small { font: 400 11.5px/1.3 var(--ui); color: var(--ink-dim); }
 .mc-best { font: 700 11px/1 var(--ui); color: var(--gold, #ffd25a); min-height: 11px; }
 @media (max-height: 520px) { .mode-card small { display: none; } .modes { margin-top: 0; } }
+
+/* ---------------------------------------------------------------- missions, Kaiju XP and mastery */
+.missions { margin: -4px 0 14px; padding: 8px 10px 9px; border-radius: 12px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1); }
+.mi-head { display: flex; align-items: center; gap: 8px; width: 100%; padding: 0; border: 0; background: none; text-align: left; cursor: default; font: 700 10.5px/1 var(--ui); letter-spacing: 0.1em; color: var(--ink-dim); }
+.mi-head:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+.mi-chev { display: none; font-size: 15px; line-height: 10px; color: var(--ink-dim); transition: transform 0.15s; }
+.missions.open .mi-chev { transform: rotate(90deg); }
+.mi-head > b { color: #fff; }
+.mi-lvl { margin-left: auto; color: var(--gold); white-space: nowrap; }
+.mi-lvl b { font-size: 12px; }
+.mi-bar { width: 64px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
+.mi-bar i { display: block; height: 100%; background: var(--gold); }
+.mi-xp { font-weight: 500; letter-spacing: 0; font-size: 11px; white-space: nowrap; }
+.mi-list { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 3px; }
+.mi-list li { display: flex; align-items: center; gap: 8px; min-height: 22px; font: 400 12px/1.3 var(--ui); color: var(--ink); }
+.mi-list li::before { content: ''; width: 9px; height: 9px; flex: none; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, 0.4); }
+.mi-list li.done::before { background: var(--gold); border-color: var(--gold); }
+.mi-list li.done .mi-t { color: var(--gold); }
+.mi-t { flex: 1; min-width: 0; }
+.mi-list li.new .mi-t::after { content: 'NEW'; margin-left: 6px; padding: 2px 4px; border-radius: 4px; background: var(--accent); color: #0b1a33; font: 800 8.5px/1 var(--ui); letter-spacing: 0.1em; vertical-align: 1px; }
+.mi-n { font: 600 11px/1 var(--ui); color: var(--ink-dim); white-space: nowrap; }
+.mi-x { font: 700 11px/1 var(--ui); color: var(--gold); white-space: nowrap; }
+.mi-swap { width: 22px; height: 22px; flex: none; padding: 0; border-radius: 6px; border: 1px solid rgba(255, 255, 255, 0.16); background: transparent; color: var(--ink-dim); font: 600 13px/1 var(--ui); cursor: pointer; pointer-events: auto; }
+.mi-swap:hover:not(:disabled), .mi-swap:focus-visible { background: rgba(255, 255, 255, 0.1); color: #fff; outline: none; }
+.mi-swap:disabled { opacity: 0.3; cursor: default; }
+@media (pointer: coarse) { .mi-swap { width: 28px; height: 28px; } }
+@media (max-width: 640px), (max-height: 560px) { .missions { margin-bottom: 12px; padding: 6px 8px 7px; } .mi-xp { display: none; } .mi-list li { font-size: 11.5px; } }
+/* the title: beside the card (under the leaderboard) on wide screens; in the card otherwise, folded to its header when short */
+.title-side { display: flex; flex-direction: column; gap: 14px; align-self: center; width: min(300px, 100%); pointer-events: none; }
+.missions.side {
+  display: none; margin: 0; padding: 14px 16px 12px; border-radius: 20px; pointer-events: auto;
+  background: rgba(20, 22, 26, 0.5); border: 1px solid rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(18px) saturate(1.2); -webkit-backdrop-filter: blur(18px) saturate(1.2); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.35);
+}
+.missions.side .mi-xp { display: none; }
+@media (min-width: 1000px) and (min-height: 561px) {
+  .missions.side { display: block; }
+  .missions.in-card { display: none; }
+}
+@media (max-height: 820px) {
+  .missions.in-card .mi-head { cursor: pointer; pointer-events: auto; }
+  .missions.in-card .mi-chev { display: inline-block; }
+  .missions.in-card:not(.open) .mi-list { display: none; }
+}
+@media (max-width: 640px), (max-height: 560px) {
+  .title-side { order: -1; width: 100%; align-self: stretch; gap: 10px; }
+}
+
+.over-xp { margin: 6px auto 0; width: min(400px, 100%); font: 500 12px/1.3 var(--ui); text-align: left; }
+.ox-head { display: flex; align-items: center; gap: 8px; }
+.ox-head > b { color: var(--gold); font: 700 11px/1 var(--ui); letter-spacing: 0.1em; white-space: nowrap; }
+.ox-head .bar { flex: 1; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.16); overflow: hidden; }
+.ox-head .bar i { display: block; height: 100%; background: var(--gold); transition: width 0.9s ease-out; }
+.ox-gain { font-weight: 700; white-space: nowrap; }
+.ox-up { padding: 3px 5px; border-radius: 4px; background: var(--gold); color: #0b1a33; font: 800 10px/1 var(--ui); letter-spacing: 0.1em; }
+.ox-done { margin-top: 4px; color: var(--gold); }
+.ox-look { margin-top: 4px; color: var(--crystal); font-weight: 600; }
+.over-xp .mi-list { margin-top: 6px; }
+@media (max-height: 760px) { .over-xp .mi-list { display: none; } }
+@media (max-height: 560px) { .over-xp .ox-done, .over-xp .ox-look { display: none; } }
+@media (prefers-reduced-motion: reduce) { .ox-head .bar i { transition: none; } }
+
+.mon-mastery { margin-top: 6px; font: 400 11px/1.35 var(--ui); color: var(--ink-dim); }
+.mon-mastery b { color: var(--gold); font-weight: 700; }
+.mon-mastery .bar { height: 3px; margin-top: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+.mon-mastery .bar i { display: block; height: 100%; background: var(--gold); }
+/* earned looks (Kaiju Levels, mastery): a gold star instead of the shop's gem */
+.skin-sw.locked.earn::after { width: 11px; height: 11px; background: var(--gold); clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); }

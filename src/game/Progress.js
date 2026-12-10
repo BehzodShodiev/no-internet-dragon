@@ -1,7 +1,27 @@
 // Lifetime stats, monster unlocks and crystal-shop purchases for this player. Kept in browser storage, and mirrored into the
 // player's leaderboard row (when they can write to it) so it follows them to other devices.
 const KEY = 'dragon.progress';
-export const STATS = ['runs', 'crystals', 'gunships', 'smashes', 'rages', 'closeCalls', 'bestScore', 'dailies', 'lastDaily'];
+// xp: Kaiju XP (runs and missions, see game/Missions.js); missions: missions finished; m_<monster id>: the XP earned
+// with that monster (its mastery, which unlocks its looks). Like every stat they only grow and merge by the larger value.
+export const STATS = ['runs', 'crystals', 'gunships', 'smashes', 'rages', 'closeCalls', 'bestScore', 'dailies', 'lastDaily',
+  'xp', 'missions', 'm_kaiju', 'm_ghidorah', 'm_mothra', 'm_stormwing', 'm_rex'];
+
+/** Kaiju XP from level k to level k + 1: 200, 300, 400… */
+export const levelStep = (k) => 100 + 100 * k;
+
+/** The XP that reaches Kaiju Level n (level 1 at 0 XP). */
+export function xpForLevel(n) {
+  let xp = 0;
+  for (let k = 1; k < n; k++) xp += levelStep(k);
+  return xp;
+}
+
+/** { level, into, need }: the Kaiju Level for an XP total, and how far into the next level it is. */
+export function kaijuLevel(xp) {
+  let level = 1, base = 0;
+  while (xp >= base + levelStep(level)) base += levelStep(level++);
+  return { level, into: xp - base, need: levelStep(level) };
+}
 
 export class Progress {
   constructor() {
@@ -31,25 +51,29 @@ export class Progress {
     return Math.max(0, this.stats.crystals - this.spent);
   }
 
-  /** Free items (no price) are everyone's; priced ones once bought. */
+  /**
+   * Free items (no price) are everyone's; priced ones once bought; earned ones (earn: { stat, need }, the looks
+   * that Kaiju Levels and mastery unlock) once that stat reaches need. Earned looks are never sold.
+   */
   owns(item) {
+    if (item.earn) return (this.stats[item.earn.stat] || 0) >= item.earn.need;
     return !item.price || this.owned.has(item.id);
   }
 
-  /** Buys a priced item for its price in crystals; false if it can't be afforded or is already owned. */
+  /** Buys a priced item for its price in crystals; false if it can't be afforded, is already owned or isn't for sale. */
   buy(item) {
-    if (this.owns(item) || this.balance < item.price) return false;
+    if (!item.price || item.earn || this.owns(item) || this.balance < item.price) return false;
     this.spent += item.price;
     this.owned.add(item.id);
     return true;
   }
 
   add(stat, n = 1) {
-    this.stats[stat] += n;
+    this.stats[stat] = (this.stats[stat] || 0) + n;
   }
 
   max(stat, v) {
-    this.stats[stat] = Math.max(this.stats[stat], v);
+    this.stats[stat] = Math.max(this.stats[stat] || 0, v);
   }
 
   /** Saves, first merging what is already stored (another tab may have counted more since). */

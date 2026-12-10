@@ -21,7 +21,8 @@ import { dailyFor, dayId } from './Daily.js';
 import { MODES, worldLevel, timeBonus } from './Modes.js';
 import { SKINS } from '../entities/Skins.js';
 import { MONSTERS } from '../entities/Monsters.js';
-import { Progress } from './Progress.js';
+import { Progress, kaijuLevel } from './Progress.js';
+import { Missions, TIER_XP } from './Missions.js';
 import { PerfMonitor } from './PerfMonitor.js';
 import { Terrain } from '../world/Terrain.js';
 import { City } from '../world/City.js';
@@ -175,6 +176,10 @@ export class Game {
     this.debug = params.has('debug');
     // ?sim=N: fixed-step fast simulation for automated tests (N steps of 1/60 s per frame; never posts or saves)
     this.sim = Math.min(32, Math.max(0, Math.floor(Number(params.get('sim')) || 0)));
+    // missions: this device's three (test runs keep theirs in memory only); finished ones left from a closed tab pay now
+    this.missions = new Missions({ storage: this.sim ? null : undefined, unlocked: (id) => this.progress.isUnlocked(MONSTERS.find((m) => m.id === id) || {}) });
+    if (this.missions.payout(this.progress).length && !this.sim) this.progress.save();
+    this._mctx = { level: 1, monster: 'kaiju', mode: null };
     // ?seed=N replays runs: run k of this page uses seed N + k (a random base otherwise)
     this.seedFixed = params.has('seed');
     this.seedBase = this.seedFixed ? Number(params.get('seed')) >>> 0 : (Math.random() * 4294967296) >>> 0;
@@ -269,6 +274,7 @@ export class Game {
     this.bossHitThisBreath = false;
     this.pendingBanner = null;
     this.lastRun = null;
+    this.xpRun = null;
     this.rivalRow = null;
     this.passToastT = 0;
     this.toldPB = false;
@@ -379,7 +385,7 @@ export class Game {
     const m = this.monster;
     if (!m.skins || (this.state !== 'title' && this.state !== 'over')) return;
     const i = this._skinIndexOf(m), k = m.skins[i];
-    if (this.progress.owns(k)) return;
+    if (this.progress.owns(k) || !k.price) return;
     this.audio.init();
     if (!this.progress.buy(k)) {
       this.audio.denied();
@@ -397,7 +403,7 @@ export class Game {
 
   /** The crystal balance and which shop skins are owned, on the swatches and the buy button. */
   _refreshShop() {
-    this.hud.setShop((k) => this.progress.owns(k), this.progress.balance);
+    this.hud.setShop((k) => this.progress.owns(k), this.progress.balance, (k) => this.progress.stats[k.earn.stat] || 0);
   }
 
   /** The chosen skin index of a monster with skins. */
@@ -405,9 +411,9 @@ export class Game {
     return m.id === 'kaiju' ? this.skinIndex : this.skinIdx[m.id] || 0;
   }
 
-  /** The current monster's colours, breath and build (from its chosen skin, if it has skins). */
+  /** The current monster's colours, breath and build (from its chosen look). */
   _applyLook() {
-    this.skin = this.monster.skins ? this.monster.skins[this._skinIndexOf(this.monster)] : this.monster.look;
+    this.skin = this.monster.skins[this._skinIndexOf(this.monster)];
     this.scoreK = this.skin.score ?? this.skin.hitX;
     this.dragon.setSkin(this.skin);
     this.beam.setColors(this.skin.beam);
@@ -577,6 +583,7 @@ export class Game {
    */
   _switchWorld(world) {
     const lv = (this.level = worldLevel(this.modeRun, world));
+    this._event('world', world);
     this.env.setBiome(lv.biome, false);
     this.audio.setBiome(lv.biome);
     this.scenery.setBiome(lv.biome);
@@ -780,6 +787,7 @@ export class Game {
     this.hud.setMenu(true);
     this.hud.hideLoading();
     this._prebuildMonsters();
+    this._renderMissions();
     this.hud.show('title', true);
     this.last = performance.now();
     requestAnimationFrame((t) => this._loop(t));
@@ -937,6 +945,7 @@ export class Game {
     this._refreshShop();
     this.hud.onBuy = () => this.buySkin();
     this.hud.bindShop();
+    this.hud.onSwap = (i) => this._swapMission(i);
     inp.on('music', () => this.toggleMusic());
     inp.on('board', () => this.toggleBoard());
 
@@ -1064,6 +1073,7 @@ export class Game {
   /** WING FLAP (the Hydra): a second jump in mid-air, once per jump. */
   _flap() {
     this.airJumps--;
+    this._event('flap');
     this.jumpBuf = 0;
     this.vy = Math.max(this.vy, 0.75 * CFG.jumpV);
     this.cutPending = !this.input.jump;
@@ -1074,6 +1084,7 @@ export class Game {
   /** CRYSTAL BURST (the Kaiju): half a charge shatters everything close by, rocks and shells included. */
   _crystalBurst() {
     if (this.stages.cycle === 0) this.feats.breathsLoop1++;
+    this._event('burst');
     this.charge -= 0.5;
     let n = 0;
     this.obstacles.inZone(-3, 0, 6, 4.5, (o) => {
@@ -1094,10 +1105,12 @@ export class Game {
 
   /** SONIC DIVE (Storm Wing): the boom on landing shatters smashable things just ahead (not tall ones). */
   _sonicBoom() {
+    const before = this.smashes;
     this.obstacles.inZone(-1, 0, 4.5, 2.5, (o) => {
       if (TALL[o.type] || typeof o.smash !== 'number' || o.smash <= 0) return;
       this._smashHit(o);
     });
+    if (this.smashes > before) this._event('dive');
     this.rig.shake(0.45);
     this.audio.land();
     this._dustBurst(1.4, 26, 3.2);
@@ -1117,6 +1130,7 @@ export class Game {
     this.pendingBanner = { t: 0.4, sub: `LEVEL ${this.level.id} · STAGE 1`, title: this.stages.current.title, kind: '' };
     if (wantsBootcamp(this, store)) this._beginBootcamp();
     else this._monsterTip();
+    this.missions.startRun();
     this._modeStart();
   }
 
@@ -1147,7 +1161,61 @@ export class Game {
     const near = closestTrophy(this.progress);
     const tp = near && trophyProgress(this.progress, near);
     return { rows, next, instant: this.reducedMotion || !!this.sim, trophies: (this.newTrophies || []).map((a) => a.name),
-      near: near && !next ? { name: near.name, text: near.desc, value: tp.value, need: tp.need } : null };
+      near: near && !next ? { name: near.name, text: near.desc, value: tp.value, need: tp.need } : null,
+      xp: this.xpRun, missions: this.missions.list(), canSwap: this.missions.canSwap() };
+  }
+
+  // ------------------------------------------------------------------ missions, Kaiju XP and mastery
+  /** Something a mission may count happened. value: how many, or the value reached; type: what it was. */
+  _event(name, value = 1, type = null) {
+    if (this.bootcamp || this.state === 'title') return; // Bootcamp counts for nothing
+    const c = this._mctx;
+    c.level = this.level.id;
+    c.monster = this.monster.id;
+    c.mode = this.daily ? 'daily' : this.modeRun?.id ?? null;
+    const done = this.missions.event(name, value, type, c);
+    if (!done) return;
+    const xp = done.reduce((n, t) => n + TIER_XP[t.tier], 0);
+    this.hud.toast(done.length > 1 ? `${done.length} missions complete · +${xp} XP` : `Mission complete · ${done[0].text} · +${xp} XP`, 2800, 1);
+    this.audio.charged();
+  }
+
+  /**
+   * The run is over: Kaiju XP for its distance (1 per 20 distance points) and for the missions finished in it
+   * (new ones take their places). The monster played earns the same XP as mastery. Looks this unlocks are listed.
+   */
+  _payXP(score) {
+    this._event('score', score);
+    if (this.daily) this._event('daily');
+    const st = this.progress.stats;
+    const from = st.xp || 0;
+    const earnable = MONSTERS.flatMap((m) => m.skins.filter((k) => k.earn && !this.progress.owns(k)).map((k) => [m, k]));
+    const runXP = Math.floor(this.dist / 20);
+    this.progress.add('xp', runXP);
+    this.progress.add(`m_${this.monster.id}`, runXP);
+    const paid = this.missions.payout(this.progress);
+    const looks = earnable.filter(([, k]) => this.progress.owns(k)).map(([m, k]) => ({ name: k.name, monster: m.name }));
+    this.xpRun = { from, to: st.xp, run: runXP, paid, looks };
+    if (looks.length) this.audio.music?.stinger('unlock');
+  }
+
+  /** The mission list and Kaiju Level on the title card. */
+  _renderMissions() {
+    this.hud.renderMissions(this.missions.list(), kaijuLevel(this.progress.stats.xp || 0), this.missions.canSwap());
+  }
+
+  /** Swaps a mission for a new one (once a day, between runs). */
+  _swapMission(i) {
+    this.audio.init();
+    if (this.state !== 'title' && this.state !== 'over') return;
+    if (!this.missions.swap(i, kaijuLevel(this.progress.stats.xp || 0).level)) {
+      this.audio.denied();
+      this.hud.toast('One mission swap a day: another tomorrow', 2200);
+      return;
+    }
+    this.audio.ui('select');
+    this._renderMissions();
+    if (this.state === 'over') this.hud.renderOverMissions(this.missions.list(), this.missions.canSwap());
   }
 
   // ------------------------------------------------------------------ Kaiju Bootcamp
@@ -1220,6 +1288,7 @@ export class Game {
     this.hud.setCombo(1, 0);
     this.hud.setRage(0, false, false);
     this.hud.banner('BOOTCAMP COMPLETE', `LEVEL ${this.level.id} · ${this.stages.current.title}`, 'clear');
+    this.missions.startRun();
     if (grant(this.progress, 'bootcamp')) {
       this.hud.toast('Trophy earned: Graduate', 2600);
       if (!this.sim) { this.progress.save(); this.board.syncProgress(this.progress.toJSON()); }
@@ -1258,6 +1327,7 @@ export class Game {
     this.hud.banner(`LEVEL ${this.level.id} · STAGE 1`, this.stages.current.title);
     if (wantsBootcamp(this, store)) this._beginBootcamp();
     else this._monsterTip();
+    this.missions.startRun();
     this._modeStart();
   }
 
@@ -1282,6 +1352,7 @@ export class Game {
     this.hud.setMenu(true);
     this.hud.show('title', true);
     this._renderDaily();
+    this._renderMissions();
     if (this.pendingPreset) this._autoPreset(this.pendingPreset);
     this._applyModels();
     this._onBoard();
@@ -1322,6 +1393,7 @@ export class Game {
     const run = (this.lastRun = { score: s, posted: false, seed: this.seed });
     this.progress.add('runs');
     this.progress.max('bestScore', s);
+    this._payXP(s);
     const unlocked = this.progress.check(MONSTERS);
     const f = this.feats;
     this.newTrophies = checkTrophies(this.progress, {
@@ -1503,7 +1575,9 @@ export class Game {
       this.progress.check(MONSTERS);
       this.progress.save();
       this.hud.renderMonsters(this.progress, this.monster.id, b.isOwner);
-    this.hud.renderTrophies(this.progress, (t) => trophyProgress(this.progress, t));
+      this.hud.renderTrophies(this.progress, (t) => trophyProgress(this.progress, t));
+      this._refreshShop();
+      if (this.state === 'title') this._renderMissions();
     }
     // your best on each level is the higher of this browser's and the board's
     const bests = LEVELS.map((lv, i) => Math.max(this.localBests[i], b.myBest(lv.field)));
@@ -1567,6 +1641,7 @@ export class Game {
     this.charge = 0;
     this.breathDur = BREATH_TIME[this.monster.trait] || CFG.breathTime;
     if (this.stages.cycle === 0) this.feats.breathsLoop1++;
+    this._event('breath');
     this.breathT = this.breathDur;
     this.bossHitThisBreath = false;
     this.audio.breath(this.breathDur, this.monster.sound?.breath);
@@ -1623,6 +1698,7 @@ export class Game {
       this.rig.shake(0.2);
       this._popup('REFLECT!', o.x, o.y + 1.2, 'close');
       this._setChain(this.chain + 2);
+      this._event('reflect');
       return;
     }
     if (!o.smash) {
@@ -1652,6 +1728,9 @@ export class Game {
     const label = o.jam > 1 ? `TRAFFIC JAM ×${o.jam}` : perfect ? 'PERFECT' : sky ? 'SKY BITE' : this.streak >= 3 ? 'TRIPLE SMASH' : this.streak === 2 ? 'DOUBLE SMASH' : 'SMASH';
     this._popup(`${label} +${pts}`, o.x, o.y + (o.tall ? 4.2 : 2.2), perfect || sky || this.streak >= 2 ? 'close' : 'kill');
     if (perfect) this.perfects++;
+    this._event('smash', 1, o.type);
+    if (perfect) this._event('perfect');
+    if (sky) this._event('sky');
     this.hitStopT = perfect ? CFG.hitStop * 1.8 : CFG.hitStop;
     this.rig.punch(perfect ? 1 : 0.5);
     this._haptic(perfect ? 25 : 14);
@@ -1681,6 +1760,7 @@ export class Game {
     this._haptic(30);
     this._popup('PARRY!', o.x, 4.4, 'close');
     this.feats.parries++;
+    this._event('parry');
     this._setChain(this.chain + 2);
     for (let i = 0; i < 18; i++) this.sparks.emit(o.x - 1, 0.8 + Math.random() * 2.4, (Math.random() - 0.5), -3 - Math.random() * 5, Math.random() * 5, (Math.random() - 0.5) * 4, 0.3, 0.25, 0.05, 1.8, 1.3, 0.7, 1, 1.2, 12, 1);
     this._bossHit('parry');
@@ -1739,11 +1819,13 @@ export class Game {
     const tiers = CFG.multTiers;
     let m = 1;
     while (m <= tiers.length && c >= tiers[m - 1]) m++;
-    if (m > this.mult) {
+    const up = m > this.mult;
+    if (up) {
       this.audio.multUp(m);
       this.hud.toast(`×${m} combo`, 900);
     }
     this.mult = m;
+    if (up) this._event('mult', m);
     this.bestMult = Math.max(this.bestMult, m);
     const lo = m > 1 ? tiers[m - 2] : 0;
     const hi = tiers[m - 1];
@@ -1770,6 +1852,7 @@ export class Game {
 
   _startRage() {
     this.progress.add('rages');
+    this._event('rage');
     this.rageT = CFG.rageTime;
     this.hud.banner('', 'KAIJU RAGE!', 'rage');
     this._roar(1.5, 0.75);
@@ -1781,6 +1864,7 @@ export class Game {
   _pickCrystal(c) {
     this.crystalsRun++;
     this.progress.add('crystals');
+    this._event('crystal');
     this._setChain(this.chain + 1);
     this._addRage(1 / this.level.rageCrystals); // harder levels need more crystals
     const pts = this._pts(CFG.crystalPoints);
@@ -1821,7 +1905,7 @@ export class Game {
       this.audio.closeCall();
       this._popup(`CLOSE! +${pts}`, 1, 3.4, 'close');
     }
-    if (clearance < CFG.closeCall) { this.progress.add('closeCalls'); this.feats.closeCalls++; }
+    if (clearance < CFG.closeCall) { this.progress.add('closeCalls'); this.feats.closeCalls++; this._event('close'); }
     this._setChain(c);
   }
 
@@ -1895,6 +1979,7 @@ export class Game {
     this.hud.toast(`${P.label}: ${P.sub}`, 2400);
     this.audio.charged();
     this._haptic?.(25);
+    this._event('drop', 1, d.kind);
     if (d.kind === 'magnet') this.magnetT = 10;
     else if (d.kind === 'core') this.charge = 1;
     else this._addRage(0.5);
@@ -2110,6 +2195,8 @@ export class Game {
     }
     this.obstacles.stage = st.key;
     const loop = this.stages.cycle;
+    this._event('stage', this.stages.number);
+    this._event('loop', loop + 1);
     const banner = { t: delay, sub: loop && this.stages.index === 0 ? `LOOP ${loop + 1} · STAGE ${this.stages.number}` : `STAGE ${this.stages.number}`, title: st.title, kind: '' };
     if (delay) this.pendingBanner = banner;
     else this.hud.banner(banner.sub, banner.title);
@@ -2174,6 +2261,7 @@ export class Game {
     this.progress.add('gunships');
     if (source === 'reflect') this.feats.reflectKill = true;
     if (boss.id === 'dreadnought') this.feats.dreadnoughts++;
+    this._event('boss', 1, boss.id);
     let pts = this._pts(CFG.bossPoints);
     if (this.modeRun?.timeBonus) {
       const bonus = this._pts(timeBonus(this.time - (this.bossStartT ?? this.time)));
@@ -2210,6 +2298,7 @@ export class Game {
           this._explode(t, SMASH.tank * 2);
           this._popup('RETURN TO SENDER!', t.x, 3.2, 'close');
           this.feats.returns++;
+          this._event('return');
           break;
         }
       }
@@ -2363,6 +2452,7 @@ export class Game {
       if (Math.floor(this.dist / 100) > before) {
         this.audio.milestone();
         this.hud.milestone();
+        this._event('score', Math.floor(this.score));
       }
       if (this.hi > 0 && this.score > this.hi && !this.toldPB) {
         this.toldPB = true;
@@ -2490,7 +2580,7 @@ export class Game {
       this.sideBeams.forEach((b, i) => b.set(this._sideMouths[i], i < nSide ? len * 0.85 : 0, 0.4 + 0.1 * Math.sin(this.time * 33 + i),
         i < nSide ? breathAmt : 0, this.time, aim + (i ? 0.05 : -0.05)));
       // the Moth Queen's SCALE STORM: the beam sweeps up the crystals it touches
-      if (this.monster.trait === 'scale' && breathAmt > 0.2) this.crystals.collect(mouth.x - 1, mouth.x + len, (c) => this._pickCrystal(c));
+      if (this.monster.trait === 'scale' && breathAmt > 0.2) this.crystals.collect(mouth.x - 1, mouth.x + len, this._scalePick ||= (c) => { this._pickCrystal(c); this._event('scale'); });
       let burned = 0;
       for (const o of this.obstacles.active) {
         if (!o.dead && o.x - o.width / 2 < mouth.x + len && o.x > mouth.x - 2) {
@@ -2510,6 +2600,8 @@ export class Game {
         const before = this.breathKills;
         this.breathKills += burned;
         if (before < 3 && this.breathKills >= 3) this._popup(`MULTI-BURN ×${this.breathKills}`, mouth.x + 6, mouth.y + 2.4, 'close');
+        this._event('burn', burned);
+        this._event('burnOne', this.breathKills);
       }
       if (boss.state === 'fight' && !this.bossHitThisBreath && breathAmt > 0.5) {
         const b = boss.box(this._bossBox);
@@ -2641,6 +2733,7 @@ export class Game {
           this.obstacles.reflect(hit, this.speed);
           this.audio.reflect();
           this._popup('RAGE REFLECT!', hit.x, hit.y + 1.2, 'close');
+          this._event('reflect');
         } else if (this.rageT > 0 || this.graceT > 0) {
           hit.dead = true; // Kaiju Rage smashes straight through
           this._explode(hit);

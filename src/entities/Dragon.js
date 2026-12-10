@@ -1291,6 +1291,7 @@ export class Dragon {
     this.skinUniforms.uSheen.value.set(skin.sheen ?? 0);
     this.skinUniforms.uIrid.value = skin.irid ?? 0;
     this.plateTint.setRGB(...skin.plate);
+    if (this.wings?.length) this._tintWings(skin.wing || null);
     this.glowColor.set(skin.glow);
     this.eyeColor.set(skin.eye);
     this.hitX = skin.hitX;
@@ -1303,6 +1304,28 @@ export class Dragon {
       this.voxelMat.roughness = skin.rough;
     }
     this.setRage(0);
+  }
+
+  /**
+   * The Hydra's wing membranes in a look's wing colour: the colour times the brightness of their painted colours, so
+   * the veins and shading stay (a plain tint can't turn jade into orange). null: as painted. Both wings share one geometry.
+   */
+  _tintWings(tint) {
+    if (this._wingTint === tint) return;
+    this._wingTint = tint;
+    const geo = this.wings[0].group.children[0].geometry;
+    const col = geo.attributes.color;
+    const base = (geo.userData.painted ||= col.array.slice());
+    const a = col.array;
+    for (let i = 0; i < a.length; i += 3) {
+      if (!tint) {
+        a[i] = base[i]; a[i + 1] = base[i + 1]; a[i + 2] = base[i + 2];
+        continue;
+      }
+      const l = 0.3 * base[i] + 0.59 * base[i + 1] + 0.11 * base[i + 2];
+      a[i] = l * tint[0]; a[i + 1] = l * tint[1]; a[i + 2] = l * tint[2];
+    }
+    col.needsUpdate = true;
   }
 
   /**

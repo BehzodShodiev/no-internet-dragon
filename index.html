@@ -117,6 +117,10 @@
           <button id="btn-tour" class="mode-card" type="button"><b>WORLD TOUR</b><small>All three worlds in one run</small><span class="mc-best" id="tour-best"></span></button>
           <button id="btn-rush" class="mode-card" type="button"><b>BOSS RUSH</b><small>Every boss back to back</small><span class="mc-best" id="rush-best"></span></button>
         </div>
+<div class="missions in-card" aria-label="Missions">
+          <button class="mi-head" type="button" aria-expanded="false"><b>MISSIONS</b><span class="mi-lvl">KAIJU LV <b class="mi-level">1</b></span><span class="mi-bar"><i></i></span><span class="mi-xp"></span><span class="mi-chev" aria-hidden="true">›</span></button>
+          <ol class="mi-list"></ol>
+        </div>
         <div class="skins-row">
           <div class="monster-line">
             <button id="btn-monsters" class="monster-btn" type="button" title="Monsters (B)">
@@ -144,12 +148,18 @@
         </dl>
         <p class="online" id="online-status"></p>
       </div>
-      <aside id="board-title" class="board-card hidden" aria-label="Company leaderboard">
-        <h2>Company leaderboard · <span class="lvl-name">Desert</span></h2>
-        <ol class="board-list"></ol>
-        <p class="board-status"></p>
-        <button class="link" id="btn-board-more">Full board <kbd>L</kbd></button>
-      </aside>
+      <div class="title-side">
+        <aside id="board-title" class="board-card hidden" aria-label="Company leaderboard">
+          <h2>Company leaderboard · <span class="lvl-name">Desert</span></h2>
+          <ol class="board-list"></ol>
+          <p class="board-status"></p>
+          <button class="link" id="btn-board-more">Full board <kbd>L</kbd></button>
+        </aside>
+        <div class="missions side" aria-label="Missions">
+          <button class="mi-head" type="button" aria-expanded="false"><b>MISSIONS</b><span class="mi-lvl">KAIJU LV <b class="mi-level">1</b></span><span class="mi-bar"><i></i></span><span class="mi-xp"></span><span class="mi-chev" aria-hidden="true">›</span></button>
+          <ol class="mi-list"></ol>
+        </div>
+      </div>
     </section>
 
     <section id="gameover" class="hidden">
@@ -172,6 +182,7 @@
       <div id="new-best" class="hidden">NEW HIGH SCORE</div>
       <div id="over-break" class="over-break" aria-label="Score breakdown"></div>
       <div id="over-next" class="over-next hidden"></div>
+      <div id="over-xp" class="over-xp hidden" aria-label="Kaiju XP and missions"></div>
       <p id="over-stats" class="over-stats"></p>
       <div id="over-board" class="over-board hidden">
         <div id="over-rank" class="over-rank"></div>

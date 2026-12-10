@@ -1,5 +1,8 @@
 // DOM overlay: score, meters, combo, boss bar, banners, pop-ups, warnings, menus, toasts and leaderboards.
+import { kaijuLevel } from './Progress.js';
+
 const $ = (id) => document.getElementById(id);
+const num = (n) => Math.round(n).toLocaleString('en-US');
 const pad = (n) => String(Math.floor(n)).padStart(5, '0');
 const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
 const el = (tag, cls, text) => {
@@ -40,6 +43,13 @@ export class HUD {
     this._rivalId = undefined;
     this._mult = 1;
     this._bossHp = -1;
+    // the title's missions fold to their header on short screens: the header opens them
+    for (const h of document.querySelectorAll('.missions .mi-head')) {
+      h.addEventListener('click', (e) => {
+        e.stopPropagation();
+        h.setAttribute('aria-expanded', String(h.parentElement.classList.toggle('open')));
+      });
+    }
     this.updateOnline();
     window.addEventListener('online', () => this.updateOnline());
     window.addEventListener('offline', () => this.updateOnline());
@@ -248,7 +258,71 @@ export class HUD {
       nx.append(el('span', '', `${extra.next ? 'Next monster' : 'Closest trophy'}: ${n.name} · ${n.text} · ${n.value}/${n.need}`), bar);
       requestAnimationFrame(() => requestAnimationFrame(() => { fill.style.width = `${Math.round((100 * n.value) / n.need)}%`; }));
     }
+    this._overXP(extra.xp, extra.missions || [], extra.canSwap);
     this.show('over', true);
+  }
+
+  /** Game over: the Kaiju XP the run earned (the bar fills), missions it finished, looks it unlocked, the next missions. */
+  _overXP(xp, missions, canSwap) {
+    const box = $('over-xp');
+    box.classList.toggle('hidden', !xp);
+    if (!xp) return;
+    const a = kaijuLevel(xp.from), b = kaijuLevel(xp.to);
+    const head = el('div', 'ox-head');
+    const bar = el('div', 'bar');
+    const fill = el('i');
+    bar.append(fill);
+    head.append(el('b', '', `KAIJU LV ${b.level}`), bar, el('span', 'ox-gain', `+${num(xp.to - xp.from)} XP`));
+    if (b.level > a.level) head.append(el('span', 'ox-up', 'LEVEL UP'));
+    const rows = [head];
+    for (const p of xp.paid) rows.push(el('div', 'ox-done', `Mission complete · ${p.text} · +${p.xp} XP`));
+    for (const l of xp.looks) rows.push(el('div', 'ox-look', `New look unlocked: ${l.name} for the ${l.monster}`));
+    const ol = el('ol', 'mi-list');
+    ol.id = 'over-mi';
+    ol.append(...this._missionRows(missions, canSwap));
+    rows.push(ol);
+    box.replaceChildren(...rows);
+    // the bar fills from where it was (from empty after a level up)
+    fill.style.width = `${b.level > a.level ? 0 : (100 * a.into) / a.need}%`;
+    requestAnimationFrame(() => requestAnimationFrame(() => { fill.style.width = `${(100 * b.into) / b.need}%`; }));
+  }
+
+  /** The game-over mission list again (after a swap). */
+  renderOverMissions(missions, canSwap) {
+    $('over-mi')?.replaceChildren(...this._missionRows(missions, canSwap));
+  }
+
+  /**
+   * The title's missions: Kaiju Level and its XP bar, then the three missions. lvl: Progress.kaijuLevel(). Two copies
+   * (in the card, and beside it on wide screens); CSS shows one.
+   */
+  renderMissions(missions, lvl, canSwap) {
+    for (const box of document.querySelectorAll('#title-screen .missions')) {
+      box.querySelector('.mi-level').textContent = lvl.level;
+      box.querySelector('.mi-bar i').style.width = `${(100 * lvl.into) / lvl.need}%`;
+      box.querySelector('.mi-xp').textContent = `${num(lvl.into)} / ${num(lvl.need)} XP`;
+      box.querySelector('.mi-list').replaceChildren(...this._missionRows(missions, canSwap));
+    }
+  }
+
+  /** Mission rows: done, new, the count so far (for counts that carry over, or this run's), XP, and a swap button. */
+  _missionRows(missions, canSwap) {
+    return missions.map((m, i) => {
+      const li = el('li', m.done ? 'done' : m.isNew ? 'new' : '');
+      li.append(el('span', 'mi-t', m.text));
+      if (!m.done && !m.max && m.need > 1 && (m.life || m.n > 0)) li.append(el('span', 'mi-n', `${num(m.n)}/${num(m.need)}`));
+      li.append(el('span', 'mi-x', `+${m.xp}`));
+      if (!m.done) {
+        const b = el('button', 'mi-swap', '↻');
+        b.type = 'button';
+        b.disabled = !canSwap;
+        b.title = canSwap ? 'Swap for another mission (one swap a day)' : 'One swap a day: another tomorrow';
+        b.setAttribute('aria-label', `Swap mission: ${m.text}`);
+        b.addEventListener('click', (e) => { e.stopPropagation(); this.onSwap?.(i); b.blur(); });
+        li.append(b);
+      }
+      return li;
+    });
   }
 
   setView(mode) {
@@ -274,12 +348,26 @@ export class HUD {
     this.show('pause', p);
   }
 
-  toast(text, ms = 1600) {
+  /** prio 1 (a mission complete) is not cut short: a plain toast arriving meanwhile is shown after it (the latest one). */
+  toast(text, ms = 1600, prio = 0) {
+    const now = performance.now();
+    if (prio < (this._toastPrio || 0) && now < this._toastEnd) {
+      this._toastNext = [text, ms];
+      return;
+    }
     const t = this.el.toast;
     t.textContent = text;
     t.classList.add('show');
+    this._toastPrio = prio;
+    this._toastEnd = now + ms;
     clearTimeout(this._toastTimer);
-    this._toastTimer = setTimeout(() => t.classList.remove('show'), ms);
+    this._toastTimer = setTimeout(() => {
+      t.classList.remove('show');
+      this._toastPrio = 0;
+      const next = this._toastNext;
+      this._toastNext = null;
+      if (next) this._toastTimer = setTimeout(() => this.toast(next[0], next[1]), 200);
+    }, ms);
   }
 
   // ------------------------------------------------------------------ leaderboard
@@ -413,6 +501,10 @@ export class HUD {
         bar.append(el('i'));
         goal.append(el('span', '', m.goal.text), el('span', 'cnt', ''), bar);
       }
+      // mastery: XP earned as this monster, and the next look it unlocks
+      const mast = el('div', 'mon-mastery');
+      mast.append(el('span'), el('div', 'bar'));
+      mast.lastChild.append(el('i'));
       const actions = el('div', 'mon-actions');
       const pick = el('button', '', 'Select');
       pick.type = 'button';
@@ -422,9 +514,9 @@ export class HUD {
       preview.title = 'As the owner you can try a locked monster. Colleagues have to earn it.';
       preview.addEventListener('click', (e) => { e.stopPropagation(); onPreview(m.id); });
       actions.append(pick, preview);
-      body.append(goal, actions);
+      body.append(goal, mast, actions);
       card.append(pic, body);
-      return { m, card, pic, goal, pick, preview };
+      return { m, card, pic, goal, mast, pick, preview };
     });
     $('mon-grid').replaceChildren(...this.monsterCards.map((c) => c.card));
   }
@@ -474,6 +566,15 @@ export class HUD {
         const p = progress.progressOf(c.m);
         c.goal.querySelector('.cnt').textContent = unlocked ? 'UNLOCKED' : `${p.value} / ${p.need}`;
         c.goal.querySelector('.bar i').style.width = `${(unlocked ? 1 : p.value / p.need) * 100}%`;
+      }
+      const looks = c.m.skins.filter((k) => k.earn);
+      const next = looks.find((k) => !progress.owns(k));
+      c.mast.hidden = !unlocked || !looks.length;
+      if (!c.mast.hidden) {
+        const xp = progress.stats[`m_${c.m.id}`] || 0;
+        const have = next ? progress.stats[next.earn.stat] || 0 : 1;
+        c.mast.firstChild.replaceChildren(el('b', '', `Mastery ${num(xp)} XP`), next ? ` · next look, ${next.name}: ${next.earn.text}` : ' · every look earned');
+        c.mast.lastChild.firstChild.style.width = `${next ? Math.min(100, (100 * have) / next.earn.need) : 100}%`;
       }
       c.pick.hidden = !unlocked;
       c.pick.disabled = c.m.id === currentId;
@@ -538,30 +639,40 @@ export class HUD {
     this.skinIndexShown = index;
     const pct = Math.round(k.hitX * 100);
     const owned = !this.shopOwns || this.shopOwns(k);
-    $('skin-info').textContent = owned ? `${k.name} · ${k.note} · hitbox ${pct}% wide · score ×${k.hitX.toFixed(2)}`
-      : `${k.name} · ${k.note} · trying it on`;
-    // a shop skin not bought yet: the buy button, on the title card and the game-over screen
+    let info = `${k.name} · ${k.note} · trying it on`;
+    if (owned) info = `${k.name} · ${k.note} · hitbox ${pct}% wide · score ×${(k.score ?? k.hitX).toFixed(2)}`;
+    else if (k.earn) {
+      const have = this.shopHave ? this.shopHave(k) : 0;
+      info = `${k.name} · ${k.note} · ${k.earn.text} (${k.earn.stat === 'xp' ? `you are level ${kaijuLevel(have).level}` : `${num(have)} / ${num(k.earn.need)}`})`;
+    }
+    $('skin-info').textContent = info;
+    // a shop skin not bought yet: the buy button, on the title card and the game-over screen (earned looks aren't sold)
     for (const id of ['skin-buy', 'skin-buy-over']) {
       const b = $(id);
-      b.hidden = owned;
-      if (owned) continue;
+      b.hidden = owned || !!k.earn;
+      if (b.hidden) continue;
       const short = this.shopBalance < k.price;
       b.classList.toggle('short', short);
       b.innerHTML = short ? `<span class="gem"></span>${k.price} · need ${k.price - this.shopBalance} more` : `Buy for <span class="gem"></span>${k.price}`;
     }
   }
 
-  /** owns(skin) says whether a shop skin is bought; balance: crystals to spend. Marks locked swatches. */
-  setShop(owns, balance) {
+  /**
+   * owns(skin) says whether a skin is bought or earned; balance: crystals to spend; have(skin): how far a player is
+   * toward an earned look (the value of its earn.stat). Marks locked swatches: a gem for the shop, a star for earned.
+   */
+  setShop(owns, balance, have) {
     this.shopOwns = owns;
     this.shopBalance = balance;
+    this.shopHave = have;
     for (const id of ['wallet', 'wallet-over']) $(id).querySelector('b').textContent = balance.toLocaleString('en-US');
     const n = this.skins.length;
     this.skinButtons.forEach((b, i) => {
       const k = this.skins[i % n];
       const locked = !owns(k);
       b.classList.toggle('locked', locked);
-      b.title = locked ? `${k.name}: ${k.note} · ${k.price} crystals` : `${k.name}: ${k.note}`;
+      b.classList.toggle('earn', !!k.earn);
+      b.title = !locked ? `${k.name}: ${k.note}` : k.earn ? `${k.name}: ${k.note} · ${k.earn.text}` : `${k.name}: ${k.note} · ${k.price} crystals`;
     });
     if (this.skinIndexShown != null) this.setSkin(this.skinIndexShown);
   }

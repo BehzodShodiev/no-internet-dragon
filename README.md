@@ -45,7 +45,9 @@ The game needs a browser with WebGL 2 (any current Chrome, Edge, Firefox or Safa
 
 **Daily Challenge.** The DAILY card on the title plays today's challenge: one seeded run a day for the whole company (days change at 00:00 UTC). The day picks the level, a featured monster (locked ones too, for that day) and a modifier: **Turbo** (15% faster), **Glass Cannon** (breath charges twice as fast, no Kaiju Rage), **Night Run**, **Tight Squeeze** (tighter gaps, tougher bosses) or **Crystal Fever** (Rage fills twice as fast). Everyone gets the same seed and as many attempts as they like; the best counts on the **Daily** tab of the leaderboard, which only shows today's scores. Picking a level or going back to the menu returns to your own level and monster. Playing on 7 days earns the Daily Habit trophy (`src/game/Daily.js`).
 
-**Trophies.** The Monsters panel lists 25 trophies (`src/game/Achievements.js`): every monster's unlock goal, lifetime goals (200 and 1,000 smashes, 2,000 crystals, 100 close calls, 10 Rages, 20 bosses, 25 and 100 runs, 7 Dailies) and one-run feats (return a shell to its tank, down a boss with its own missile, parry the Dreadnought, down the Dreadnought, reach ×5, 10 close calls, 5 PERFECT smashes, clear loop 1 without the breath, reach loop 3, 10,000 in a Desert run, 15,000 in a City or Volcano run, finish Bootcamp). The game-over screen names the trophies just earned and the closest one still to get. Earned trophies are saved as `a:<id>` in the player's progress, which older versions keep, and none depends on leaderboard rank.
+**Trophies.** The Monsters panel lists 27 trophies (`src/game/Achievements.js`): every monster's unlock goal, lifetime goals (200 and 1,000 smashes, 2,000 crystals, 100 close calls, 10 Rages, 20 bosses, 25 and 100 runs, 7 Dailies, 25 missions, Kaiju Level 10) and one-run feats (return a shell to its tank, down a boss with its own missile, parry the Dreadnought, down the Dreadnought, reach ×5, 10 close calls, 5 PERFECT smashes, clear loop 1 without the breath, reach loop 3, 10,000 in a Desert run, 15,000 in a City or Volcano run, finish Bootcamp). The game-over screen names the trophies just earned and the closest one still to get. Earned trophies are saved as `a:<id>` in the player's progress, which older versions keep, and none depends on leaderboard rank.
+
+**Missions, Kaiju XP and mastery looks** (`src/game/Missions.js`). Three missions at a time, such as "Smash 3 tanks in one run", "Reach a ×4 combo on Night City" or "Burn 4 things with one breath", shown on the title (beside the card on wide screens, folded into the card on short ones) with a swap button for one swap a day. 51 missions in three tiers (100, 200 and 350 XP): harder tiers are offered from Kaiju Levels 2 and 5, and a monster's own missions only once it is unlocked. "In one run" missions count within a run; the others carry over. A finished mission pays out when the run ends and a new one takes its place; the game-over screen shows the XP bar filling, the missions finished and any look unlocked. Every run also earns 1 XP per 20 distance points. **Kaiju Level** follows XP (200 XP to level 2, then 100 more per level). The XP earned as a monster is its **mastery**, and mastery unlocks looks: Jade Hydra **Ember** and **Tide**, Moth Queen **Tiger Moth** and **Night Moth**, Storm Wing **Aurora Wing** and **Violet Storm**, Rex **Pixel Night** and **Ember Rex** (at 1,500 and 4,000 XP as that monster), and the Kaiju's **Aurora** and **Pearl** skins at Kaiju Levels 10 and 20. Earned looks show a gold star on their swatch until earned, are never sold, and keep their monster's build and score factor (checked when the game loads). The mission slots belong to the device; XP, mastery and the count of missions done are lifetime stats that follow you through your leaderboard row. Stats merge by the larger value, so playing on two devices at the same time keeps only the larger total.
 
 **Pause, game over and unlocks.** The pause menu resumes, restarts the run, opens the settings or quits to the title (restart and quit end the run as a death would: the score so far still counts). The game-over screen counts the score up and breaks it down (distance, smashes, close calls, crystals, burned, bosses), shows the progress toward the next monster, and celebrates a new best. A newly unlocked monster gets a full-screen reveal with its card, its attack and ability, and **Play now** (pick it and run) or **Later**.
 
@@ -85,7 +87,7 @@ The autopilot used for testing (full jumps, fixed reflexes, no fast-fall, smashi
 
 ## Skins
 
-Twelve free looks (plus six in the crystal shop), picked with the swatches on the title or game-over screen. Each recolours the hide, the back crystals and their glow, the eyes and the prism beam, and has its own build: the hitbox (and the body) is narrower or wider along x only, never taller or shorter. A slimmer build is easier to thread between obstacles, so score scales with the build.
+Twelve free looks (plus six in the crystal shop and two earned at Kaiju Levels 10 and 20), picked with the swatches on the title or game-over screen. Each recolours the hide, the back crystals and their glow, the eyes and the prism beam, and has its own build: the hitbox (and the body) is narrower or wider along x only, never taller or shorter. A slimmer build is easier to thread between obstacles, so score scales with the build.
 
 | Skin | Look | Hitbox width / score |
 | --- | --- | --- |
@@ -97,7 +99,7 @@ Twelve free looks (plus six in the crystal shop), picked with the swatches on th
 | Rust | red-brown hide, violet glow between the scales, purple beam | 88% |
 | Steel | silver armour, cyan core, red eyes | 112% |
 
-The other five free looks (Frost, Toxic, Abyss, Golden, Obsidian) and the six shop skins are in `src/entities/Skins.js`.
+The other five free looks (Frost, Toxic, Abyss, Golden, Obsidian), the six shop skins and the two earned ones (Aurora, Pearl) are in `src/entities/Skins.js`. The other monsters' mastery looks are in `src/entities/Monsters.js`.
 
 ## Monsters
 
@@ -164,7 +166,7 @@ When the game is opened as a shared claude.ai artifact, it shows a live leaderbo
 
 Every part of the game's development ends with the same gates (see `tools/README.md`):
 
-- `npm test`: leaderboard and save safety against a mock store with injected failures, hitbox parity (every monster keeps the Kaiju's hitbox heights), and the bot matrix, where the autopilot plays every level in 2D and 3D with every monster on fixed seeds in fast simulation to loop 4 and must not die once.
+- `npm test`: the mission rules (a scripted list of events through `src/game/Missions.js`), leaderboard and save safety against a mock store with injected failures, hitbox parity (every monster keeps the Kaiju's hitbox heights), and the bot matrix, where the autopilot plays every level in 2D and 3D with every monster on fixed seeds in fast simulation to loop 4 and must not die once.
 - `npm run test:perf`: reference scenes with frame-time percentiles, GPU time, draw calls and triangles, compared with the baseline in `docs/perf/`.
 - URL switches: `?seed=N` replays a run's obstacle sequence and gunship volleys, `?sim=N` runs N fixed simulation steps per frame (it never posts or saves), `?perf` shows a performance overlay, `?debug` turns off collisions.
 

@@ -4,6 +4,7 @@
 // kind 'life' tests lifetime stats (progress.stats); kind 'run' tests the record of the run that just ended.
 // No trophy may depend on leaderboard rank: scores are reported by the player's own browser.
 import { MONSTERS } from '../entities/Monsters.js';
+import { xpForLevel } from './Progress.js';
 
 const life = (id, name, desc, stat, need) => ({ id, name, desc, kind: 'life', stat, need, test: (s) => (s[stat] || 0) >= need });
 const run = (id, name, desc, test) => ({ id, name, desc, kind: 'run', test: (s, r) => !!r && test(r) });
@@ -21,6 +22,8 @@ export const ACHIEVEMENTS = [
   life('runs25', 'Regular', 'Play 25 runs', 'runs', 25),
   life('runs100', 'Veteran', 'Play 100 runs', 'runs', 100),
   life('daily7', 'Daily Habit', 'Play the Daily Challenge on 7 days', 'dailies', 7),
+  life('missions25', 'Busy Monster', 'Finish 25 missions', 'missions', 25),
+  life('level10', 'Seasoned', 'Reach Kaiju Level 10', 'xp', xpForLevel(10)),
   // one-run feats
   run('return', 'Return to Sender', 'Smash a tank shell back into its tank', (r) => r.returns > 0),
   run('reflectKill', 'Own Goal', 'Down a boss with one of its own missiles', (r) => r.reflectKill),
