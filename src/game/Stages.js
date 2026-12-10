@@ -37,7 +37,7 @@ export const LEVELS = [
   },
   {
     id: 3, name: 'VOLCANO FORTRESS', short: 'Volcano', stars: 3, field: 'l3', biome: 'volcano', pace: 1.25, tight: 2, time: 0.53,
-    breath: 0.72, bossCharge: 0.6, rageCrystals: 70, bossMove: 'mines',
+    breath: 0.72, bossCharge: 0.6, rageCrystals: 70, bossMove: 'mines', bosses: ['gunship', 'stormwing'],
     stages: [STAGE.ashlands, STAGE.inferno, STAGE.volcanoBoss],
     blurb: 'Lava pools, falling meteors, basalt pillars and the Inferno Gunship. Fast.',
   },

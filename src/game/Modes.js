@@ -27,6 +27,7 @@ export const MODES = {
       W(STAGE.cityBoss, 2, { bossId: 'dreadnought', title: 'THE DREADNOUGHT' }),
       W(STAGE.cityBoss, 2, { bossId: 'gunship' }),
       W(STAGE.volcanoBoss, 3, { bossId: 'gunship' }),
+      W(STAGE.volcanoBoss, 3, { bossId: 'stormwing', title: 'WILD STORM WING' }),
     ],
   },
 };

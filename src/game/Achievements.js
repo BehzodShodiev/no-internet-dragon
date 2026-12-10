@@ -29,6 +29,7 @@ export const ACHIEVEMENTS = [
   run('reflectKill', 'Own Goal', 'Down a boss with one of its own missiles', (r) => r.reflectKill),
   run('parry', 'Immovable', 'Parry the Dreadnought’s ram', (r) => r.parries > 0),
   run('dreadnought', 'Scrap Metal', 'Down the Dreadnought', (r) => r.dreadnoughts > 0),
+  run('stormboss', 'Storm Breaker', 'Down the wild Storm Wing', (r) => r.stormwings > 0),
   run('x5', 'Combo Master', 'Reach a ×5 combo', (r) => r.bestMult >= 5),
   run('close10', 'Daredevil', 'Make 10 close calls in one run', (r) => r.closeCalls >= 10),
   run('perfect5', 'Precision', 'Land 5 PERFECT smashes in one run', (r) => r.perfects >= 5),

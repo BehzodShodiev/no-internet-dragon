@@ -15,6 +15,7 @@ import { TRAITS, BREATH_TIME, DIVE_FALL, DIVE_WINDOW, BASH, SAND, FIELD } from '
 import { Crystals } from '../entities/Crystals.js';
 import { Gunship } from '../entities/Boss.js';
 import { Dreadnought } from '../entities/Dreadnought.js';
+import { StormBoss } from '../entities/StormBoss.js';
 import { SCRIPT, PROMPTS, COACH_SLOW, COACH_WAIT, ANSWERS, wantsBootcamp } from './Bootcamp.js';
 import { ACHIEVEMENTS, checkTrophies, grant, closestTrophy, trophyProgress } from './Achievements.js';
 import { dailyFor, dayId } from './Daily.js';
@@ -48,6 +49,7 @@ const PHASE2 = {
   volleys: { title: 'FULL BARRAGE', tip: 'Phase 2: longer volleys now. Every missile you dodge charges your breath.' },
   strafe: { title: 'CHIN GUN', tip: 'Chin gun! One warning, then a burst at head height: hold duck through all of it.' },
   mines: { title: 'MINES', tip: 'Mines! It drops them on the track ahead: jump the craters.' },
+  storm: { title: 'DOUBLE BOOM', tip: 'Phase 2: its sonic booms come in pairs. Jump, land, jump again.' },
 };
 
 const CFG = {
@@ -261,7 +263,7 @@ export class Game {
     this.viewHintT = 8; // seconds into the run before the 3D hint (see _viewHint)
     this.score = 0;
     this.tally = { distance: 0, smash: 0, close: 0, crystal: 0, burn: 0, boss: 0 }; // where the score came from
-    this.feats = { returns: 0, reflectKill: false, parries: 0, dreadnoughts: 0, closeCalls: 0, breathsLoop1: 0 }; // for the one-run trophies
+    this.feats = { returns: 0, reflectKill: false, parries: 0, dreadnoughts: 0, closeCalls: 0, breathsLoop1: 0, stormwings: 0 }; // for the one-run trophies
     this.dist = 0;
     this.chain = 0;
     this.mult = 1;
@@ -691,7 +693,7 @@ export class Game {
     this.obstacles.onFire = (o) => this._tankFired(o);
     this.crystals = new Crystals(scene);
     this.obstacles.crystals = this.crystals;
-    this.bosses = { gunship: new Gunship(scene, tex), dreadnought: new Dreadnought(scene) };
+    this.bosses = { gunship: new Gunship(scene, tex), dreadnought: new Dreadnought(scene), stormwing: new StormBoss(scene) };
     this.boss = this.bosses.gunship; // the boss of the current (or last) fight
     this.city = new City(scene);
     this.obstacles.city = this.city;
@@ -1460,7 +1462,7 @@ export class Game {
     const f = this.feats;
     this.newTrophies = checkTrophies(this.progress, {
       score: s, level: this.level.id, loops: this.stages.cycle, bestMult: this.bestMult, perfects: this.perfects,
-      returns: f.returns, reflectKill: f.reflectKill, parries: f.parries, dreadnoughts: f.dreadnoughts, closeCalls: f.closeCalls,
+      returns: f.returns, reflectKill: f.reflectKill, parries: f.parries, dreadnoughts: f.dreadnoughts, stormwings: f.stormwings, closeCalls: f.closeCalls,
       loopNoBreath: this.stages.cycle >= 1 && f.breathsLoop1 === 0,
     }).filter((a) => !a.reward); // a monster's own trophy is announced by its reveal
     if (!this.sim) {
@@ -2300,6 +2302,9 @@ export class Game {
         if (this.boss.id === 'dreadnought') this._tip('dreadnought', this.coarseMQ.matches
           ? 'The Dreadnought! Jump its shockwaves, duck its laser, and tap the claw as it rams you to PARRY.'
           : 'The Dreadnought! Jump its shockwaves, duck its laser, and SMASH (→) as it rams you to PARRY.');
+        if (this.boss.id === 'stormwing') this._tip('stormboss', this.coarseMQ.matches
+          ? 'A wild Storm Wing! Jump its sonic booms, dodge its bolts, and tap the claw as it dives at you to PARRY.'
+          : 'A wild Storm Wing! Jump its sonic booms, dodge its bolts, and SMASH (→) as it dives at you to PARRY.');
       }
     }
     const ctx = this._bossCtx;
@@ -2335,6 +2340,7 @@ export class Game {
     this.progress.add('gunships');
     if (source === 'reflect') this.feats.reflectKill = true;
     if (boss.id === 'dreadnought') this.feats.dreadnoughts++;
+    if (boss.id === 'stormwing') this.feats.stormwings++;
     this._event('boss', 1, boss.id);
     let pts = this._pts(CFG.bossPoints);
     if (this.modeRun?.timeBonus) {
