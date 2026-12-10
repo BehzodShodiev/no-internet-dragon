@@ -11,7 +11,7 @@ import { Dragon, DRAGON_SCALE, HD_VARIANTS } from '../entities/Dragon.js';
 import { Moth } from '../entities/Moth.js';
 import { StormWing } from '../entities/StormWing.js';
 import { Obstacles, SMASH, SILENT, TALL } from '../entities/Obstacles.js';
-import { TRAITS, BREATH_TIME, DIVE_FALL, DIVE_WINDOW } from './Traits.js';
+import { TRAITS, BREATH_TIME, DIVE_FALL, DIVE_WINDOW, BASH } from './Traits.js';
 import { Crystals } from '../entities/Crystals.js';
 import { Gunship } from '../entities/Boss.js';
 import { Dreadnought } from '../entities/Dreadnought.js';
@@ -1701,7 +1701,9 @@ export class Game {
       this._event('reflect');
       return;
     }
-    if (!o.smash) {
+    // SKULL BASH (Ramhead): rocks and steel barriers break too
+    const value = o.smash || (this.monster.trait === 'bash' && BASH.breaks[o.type]) || 0;
+    if (!value) {
       if (o.clanged || SILENT[o.type]) return;
       o.clanged = true;
       this.audio.clang();
@@ -1720,7 +1722,7 @@ export class Game {
     this.streakT = this.time;
     const sky = !this.grounded && this.obstacles.flies(o);
     const bonus = Math.min(2, (perfect ? 2 : 1) * (this.streak >= 3 ? 1.5 : this.streak === 2 ? 1.25 : 1) * (sky ? 1.5 : 1));
-    const pts = this._pts(o.smash * bonus);
+    const pts = this._pts(value * bonus);
     this.score += pts;
     this.tally.smash += pts;
     this._setChain(this.chain + (perfect ? 2 : 1));
@@ -1735,6 +1737,7 @@ export class Game {
     this.rig.punch(perfect ? 1 : 0.5);
     this._haptic(perfect ? 25 : 14);
     this._debris(o);
+    if (o.type === 'hedgehog') this.audio.clang();
     if (o.type === 'fuel' || o.type === 'tank' || o.type === 'jeep') this._blast(o.x, o.y + 1, o.type === 'fuel' ? 1.8 : 1);
     else {
       this.audio.crunch(o.tall ? 1.6 : 0.8);
@@ -2714,8 +2717,9 @@ export class Game {
         this.smashT -= dt;
         const m = this.dragon.getMouthWorld(this._mouth);
         const sx = this.dragon.group.scale.x / DRAGON_SCALE, sy = this.dragon.group.scale.y / DRAGON_SCALE;
-        this.obstacles.inZone(m.x - 1.4 * sx, Math.max(0, m.y - 2.6 * sy), m.x + CFG.smashReach * sx, m.y + 0.9 * sy, (o) => this._smashHit(o));
-        if (this.smashT <= 0) this.smashCool = this.smashHit ? CFG.smashRecover : CFG.smashMiss;
+        const bash = this.monster.trait === 'bash'; // SKULL BASH: a longer reach, a shorter wait after a miss
+        this.obstacles.inZone(m.x - 1.4 * sx, Math.max(0, m.y - 2.6 * sy), m.x + CFG.smashReach * sx * (bash ? BASH.reach : 1), m.y + 0.9 * sy, (o) => this._smashHit(o));
+        if (this.smashT <= 0) this.smashCool = this.smashHit ? CFG.smashRecover : bash ? BASH.miss : CFG.smashMiss;
       } else this.smashCool = Math.max(0, this.smashCool - dt);
       const hit = this.debug ? null : this.obstacles.collide(this.boxes, n);
       if (hit) {

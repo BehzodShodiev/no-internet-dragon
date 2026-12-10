@@ -21,6 +21,12 @@ export const TRAITS = {
     key: 'Her wing-dust beam sweeps up every crystal it touches, and lasts longer.',
     touch: 'Her wing-dust beam sweeps up every crystal it touches, and lasts longer.',
   },
+  // Ramhead: the smash is a headbutt that breaks solids too, reaches farther and recovers faster after a miss
+  bash: {
+    name: 'SKULL BASH',
+    key: 'Its headbutt (→) breaks rocks and steel barriers too, reaches farther and recovers faster after a miss.',
+    touch: 'Its headbutt (the claw button) breaks rocks and steel barriers too, reaches farther and recovers faster after a miss.',
+  },
   // Storm Wing: hold duck in mid-air to dive; the sonic boom on landing shatters what is just ahead
   dive: {
     name: 'SONIC DIVE',
@@ -29,6 +35,8 @@ export const TRAITS = {
   },
 };
 
+/** SKULL BASH (Ramhead): smash reach multiplier, cooldown after a miss (s), and the solids it breaks, with their points. */
+export const BASH = { reach: 1.35, miss: 0.25, breaks: { rock: 15, hedgehog: 15 } };
 /** Breath duration in seconds for a trait (others use the default). */
 export const BREATH_TIME = { scale: 1.6 };
 /** Gravity multiplier while diving (Storm Wing), instead of the fast fall's. */

@@ -1,4 +1,4 @@
-// Procedural, skinned giant lizards (the Kaiju, the Jade Hydra, the Rex). Built in "design units" and scaled into world units.
+// Procedural, skinned giant lizards (the Kaiju, the Jade Hydra, the Rex, Ramhead). Built in "design units" and scaled into world units.
 // Legs are driven by analytic 2-bone IK so feet plant on the ground while running.
 import * as THREE from 'three';
 import { sweep, mergeGeometries, mergeVertices } from '../gfx/geometry.js';
@@ -59,13 +59,15 @@ export const HD_VARIANTS = new Set(['kaiju', 'ghidorah']);
 
 export class Dragon {
   /**
-   * variant: 'kaiju' (the crystal-backed lizard), 'ghidorah' (the Jade Hydra: three heads, wings, horns) or 'rex'
-   * (big head, tiny arms, no plates; with a second, voxel look that its Pixel skin shows).
+   * variant: 'kaiju' (the crystal-backed lizard), 'ghidorah' (the Jade Hydra: three heads, wings, horns), 'rex'
+   * (big head, tiny arms, no plates; with a second, voxel look that its Pixel skin shows) or 'ramhead' (a stocky brute
+   * with a dome of bone for a skull, curling horns and bone studs down its back; its smash is a headbutt).
    * detail: 'std', or 'hd' for the Very High model (the Kaiju and the Hydra, HD_VARIANTS): same skeleton, animation and hitboxes,
    * with real anatomy, a carved head and more back crystals.
    */
   constructor(tex, variant = 'kaiju', detail = 'std') {
     this.variant = variant;
+    this.ram = variant === 'ramhead';
     this.detail = HD_VARIANTS.has(variant) ? detail : 'std';
     this.group = new THREE.Group();
     this.group.name = 'dragon';
@@ -263,9 +265,10 @@ export class Dragon {
     // the Rex: olive hide with dark tiger stripes over the back and a warm tan belly; the Hydra: deep jade
     // with a pale sage belly
     const hydra = this.variant === 'ghidorah';
-    const backCol = new THREE.Color(rex ? 0x3a4622 : hydra ? 0x173d31 : 0x384038);
-    const midCol = new THREE.Color(rex ? 0x5c6b2e : hydra ? 0x2a6650 : 0x4a524a);
-    const bellyCol = new THREE.Color(rex ? 0xc4925a : hydra ? 0xb3c294 : 0xa39883);
+    const ram = this.ram; // Ramhead: slate hide, a sandy belly, bone dome, horns and studs
+    const backCol = new THREE.Color(rex ? 0x3a4622 : hydra ? 0x173d31 : ram ? 0x47433d : 0x384038);
+    const midCol = new THREE.Color(rex ? 0x5c6b2e : hydra ? 0x2a6650 : ram ? 0x6b645a : 0x4a524a);
+    const bellyCol = new THREE.Color(rex ? 0xc4925a : hydra ? 0xb3c294 : ram ? 0xc9b58f : 0xa39883);
     const stripe = (t, c) => (rex ? 1 - 0.55 * smooth(-0.2, 0.5, c) * smooth(0.25, 0.75, Math.sin(t * 92)) * smooth(0.04, 0.2, t) : 1);
     const mouthCol = new THREE.Color(0x4a1414);
     const gumCol = new THREE.Color(0x7a2a2a);
@@ -279,7 +282,7 @@ export class Dragon {
       section: (t, a, out) => {
         const ry = profile(tk, RY, t), rz = profile(tk, RZ, t);
         const c = Math.cos(a), s = Math.sin(a);
-        out.x = s * rz * (1 - 0.12 * Math.max(0, c));
+        out.x = s * rz * (1 - 0.12 * Math.max(0, c)) * (ram ? 1.1 : 1); // Ramhead is broader (not taller)
         out.y = c * ry * (c < 0 ? 1.04 : 1);
       },
       color: (t, a, out) => {
@@ -369,7 +372,7 @@ export class Dragon {
         points: [sh, el, hand],
         segments: 14, radial: 10, uvScale: [0.6, 0.5],
         sideHint: V(0, 0, 1),
-        section: (t, a, out) => { const r = (rex ? 0.1 : 0.15) * (1 - 0.45 * t); out.x = Math.sin(a) * r; out.y = Math.cos(a) * r; },
+        section: (t, a, out) => { const r = (rex ? 0.1 : ram ? 0.18 : 0.15) * (1 - 0.45 * t); out.x = Math.sin(a) * r; out.y = Math.cos(a) * r; },
         color: (t, a, out) => out.copy(midCol),
         skin: () => [B.chest, 0, 1, 0],
         capEnd: true,
@@ -392,6 +395,7 @@ export class Dragon {
     const mouthY = (x) => -0.1 - 0.06 * x;
     // the Rex's head is bigger and deeper (scaled about the head joint, so it still grows out of the neck)
     const mainToWorld = rex ? (g) => g.scale(1.24, 1.2, 1.12).applyMatrix4(tilt).translate(hp.x, hp.y, hp.z)
+      : ram ? (g) => g.scale(0.88, 1.08, 1.08).applyMatrix4(tilt).translate(hp.x, hp.y, hp.z) // Ramhead: blunt and boxy
       : (g) => g.applyMatrix4(tilt).translate(hp.x, hp.y, hp.z);
     const browK = rex ? 2.2 : 1;
     const line = (x0, x1, n) => Array.from({ length: n }, (_, i) => {
@@ -404,7 +408,7 @@ export class Dragon {
 
     // Builds a whole head (skull, jaw, teeth, eyes, optional crown of horns) through toWorld.
     // Bones < 0 give a rigid head (the Jade Hydra's side heads ride on their own necks).
-    const makeHead = (toWorld, headBone, jawBone, horns = false) => {
+    const makeHead = (toWorld, headBone, jawBone, horns = false, crown = false) => {
     // skull: rounded cranium sinking into the neck, the brow as its crest, a short blunt muzzle
     const SX0 = -0.44, SX1 = 1.4;
     // the last stretch rounds the nose off, so the sweep's end cap is tiny
@@ -465,7 +469,7 @@ export class Dragon {
     const teeth = [];
     for (let i = 0; i < 9; i++) {
       const x = 0.12 + i * 0.135;
-      const canine = bump(x, 1.0, 0.1);
+      const canine = crown ? 0 : bump(x, 1.0, 0.1); // Ramhead: even rows of blunt teeth
       const zU = profile(sW[0], sW[1], x) * 0.9;
       for (const s of [1, -1]) {
         const up = new THREE.ConeGeometry(0.028 + 0.016 * canine, 0.1 + 0.09 * canine, 6);
@@ -499,9 +503,55 @@ export class Dragon {
         }
       }
     }
-    return { skull, jaw, teeth, eyes };
+    // Ramhead: a dome of solid bone over the skull, knobs round its back and down the nose, and a pair of horns
+    // curling back, down and forward past the cheeks
+    const bone = [];
+    if (crown) {
+      const dx = 0.06, top = mouthY(dx) + profile(sH[0], sH[1], dx);
+      // the dome grows out of the hide: hide-coloured at its rim, weathered bone on top (in the hide's material)
+      const dome = new THREE.SphereGeometry(0.39, 32, 20).scale(1.2, 0.76, 1.12);
+      const boneC = new THREE.Color(0xd9ccae), tmpC = new THREE.Color();
+      const dp = dome.attributes.position, dcol = new Float32Array(dp.count * 3);
+      for (let i = 0; i < dp.count; i++) {
+        tmpC.copy(midCol).lerp(boneC, smooth(-0.02, 0.2, dp.getY(i)));
+        dcol[i * 3] = tmpC.r; dcol[i * 3 + 1] = tmpC.g; dcol[i * 3 + 2] = tmpC.b;
+      }
+      dome.setAttribute('color', new THREE.BufferAttribute(dcol, 3));
+      scaleUV(dome, 3.2, 1.6);
+      dome.translate(dx, top - 0.09, 0);
+      bone.push(rig(toWorld(dome), headBone));
+      const knob = (x, y, z, dir, r, h) => {
+        const k = new THREE.ConeGeometry(r, h, 7);
+        k.translate(0, h / 2 - 0.01, 0);
+        k.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), dir.normalize()));
+        k.translate(x, y, z);
+        teeth.push(rig(toWorld(k), headBone));
+      };
+      for (let i = 0; i < 11; i++) {
+        const th = Math.PI * (0.38 + 1.24 * (i / 10)); // round the back and sides, not the front
+        const c = Math.cos(th), s = Math.sin(th);
+        knob(dx + 0.42 * c, top - 0.07, 0.39 * s, V(c, 0.5, s), 0.045, 0.12);
+      }
+      for (const x of [0.62, 0.82, 1.02]) knob(x, mouthY(x) + profile(sH[0], sH[1], x) - 0.01, 0, V(0.15, 1, 0), 0.04, 0.08);
+      for (const s of [1, -1]) {
+        const cx = dx - 0.3, cy = top - 0.24, R0 = 0.24;
+        const pts = [];
+        for (let k = 0; k <= 12; k++) {
+          const u = k / 12, ph = 1.7 * Math.PI * u, R = R0 * (1 - 0.5 * u);
+          pts.push(V(cx - R * Math.sin(ph), cy + R * Math.cos(ph), s * (0.34 + 0.2 * u)));
+        }
+        const horn = sweep({
+          points: pts, segments: 48, radial: 12, uvScale: [1, 1],
+          // ridged like a ram's horn: rings along its length
+          section: (t, a, out) => { const r = 0.115 * (1 - 0.7 * t) * (1 + 0.08 * Math.sin(t * 70)); out.x = Math.sin(a) * r; out.y = Math.cos(a) * r * 1.2; },
+          capEnd: true,
+        });
+        teeth.push(rig(toWorld(horn), headBone));
+      }
+    }
+    return { skull, jaw, teeth, eyes, bone };
     };
-    const { skull, jaw, teeth, eyes } = makeHead(mainToWorld, B.head, B.jaw, this.variant === 'ghidorah');
+    const { skull, jaw, teeth, eyes, bone } = makeHead(mainToWorld, B.head, B.jaw, this.variant === 'ghidorah', ram);
 
     // ---------------- the Jade Hydra: side necks and heads, wings, a ridge of spines ----------------
     if (hydra) {
@@ -511,13 +561,14 @@ export class Dragon {
       teeth.push(...this._hydraSpines());
     }
 
-    // ---------------- back crystals (the Kaiju only) ----------------
+    // ---------------- back crystals (the Kaiju only), bone studs (Ramhead) ----------------
     const plates = this.variant === 'kaiju' ? this._buildCrystals() : null;
+    if (ram) teeth.push(this._buildStuds());
 
     const legs = [legGeo(B.thighR, HIP_Z), legGeo(B.thighL, -HIP_Z)];
     // the Pixel skin: the same model rebuilt from cubes (before the parts are merged)
     const pixel = rex ? this._voxelModel([body, ...legs, ...armGeos, skull, jaw], [...toeGeos], teeth, clawGeos, eyes) : null;
-    const skinGeo = mergeGeometries([body, ...legs, ...toeGeos, ...armGeos, skull, jaw].map(clean), false);
+    const skinGeo = mergeGeometries([body, ...legs, ...toeGeos, ...armGeos, skull, jaw, ...bone].map(clean), false);
     const keratinGeo = mergeGeometries([...teeth, ...clawGeos].map(clean), false);
     const eyeGeo = mergeGeometries(eyes.map(clean), false);
 
@@ -1236,6 +1287,41 @@ export class Dragon {
     return mergeGeometries(geos, false);
   }
 
+  /** Ramhead: rows of bone studs down the back, skinned to the spine like the Kaiju's crystals. */
+  _buildStuds() {
+    const tk = this.tk;
+    const geos = [];
+    const P = new THREE.Vector3(), T = new THREE.Vector3(), N = new THREE.Vector3();
+    const Z = V(0, 0, 1);
+    const place = (t, size, a) => {
+      const ry = profile(tk, RY, t), rz = profile(tk, RZ, t) * 1.1;
+      this.curve.getPointAt(t, P);
+      this.curve.getTangentAt(t, T);
+      N.crossVectors(Z, T).normalize();
+      // a low dome with a blunt point
+      const g = new THREE.SphereGeometry(size, 12, 7, 0, Math.PI * 2, 0, Math.PI / 2).scale(1.3, 0.6, 0.9);
+      const tip = new THREE.ConeGeometry(size * 0.5, size * 1.1, 7).translate(0, size * 0.95, 0);
+      const stud = mergeGeometries([g, tip].map(clean), false);
+      stud.rotateX(a); // the side rows splay outward
+      stud.rotateZ(Math.atan2(T.y, T.x));
+      const off = N.clone().multiplyScalar(Math.cos(a) * ry * 0.93).add(Z.clone().multiplyScalar(Math.sin(a) * rz * 0.93));
+      stud.translate(P.x + off.x, P.y + off.y, P.z + off.z);
+      const sk = this.spineSkin(t);
+      const n = stud.attributes.position.count;
+      const si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);
+      for (let i = 0; i < n; i++) { si[i * 4] = sk[0]; si[i * 4 + 1] = sk[1]; sw[i * 4] = sk[2]; sw[i * 4 + 1] = sk[3]; }
+      stud.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4));
+      stud.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
+      geos.push(stud);
+    };
+    const t0 = tk[1] - 0.02, t1 = (tk[8] + tk[9]) / 2;
+    for (let i = 0; i < 16; i++) {
+      const k = i / 15;
+      place(t0 + (t1 - t0) * k, 0.08 + 0.1 * Math.sin(k * Math.PI), 0);
+    }
+    return mergeGeometries(geos.map(clean), false);
+  }
+
   _anchors() {
     const mk = (bone, x, y) => {
       const o = new THREE.Object3D();
@@ -1383,7 +1469,7 @@ export class Dragon {
     bn[B.head].rotation.set(0, 0, headStab + 0.12 * duck - 0.1 * this.roar + 0.02 * breathe + 0.06 * this.dead + 0.1 * this.breath
       - 0.12 * this.bite);
     const jawOpen = 0.02 + 0.04 * (0.5 + 0.5 * Math.sin(time * 3)) * (1 - this.run) + 0.06 * run * (0.5 + 0.5 * Math.sin(TAU * 2 * ph))
-      + 0.65 * this.roar + 0.55 * this.breath + 0.35 * this.dead + 0.8 * this.bite;
+      + 0.65 * this.roar + 0.55 * this.breath + 0.35 * this.dead + (this.ram ? 0.2 : 0.8) * this.bite; // Ramhead's smash is a headbutt
     bn[B.jaw].rotation.z = -jawOpen;
 
     // ---- the Jade Hydra: side heads sway on their own necks, wings beat with the stride ----

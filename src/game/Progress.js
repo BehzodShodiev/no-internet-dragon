@@ -4,7 +4,7 @@ const KEY = 'dragon.progress';
 // xp: Kaiju XP (runs and missions, see game/Missions.js); missions: missions finished; m_<monster id>: the XP earned
 // with that monster (its mastery, which unlocks its looks). Like every stat they only grow and merge by the larger value.
 export const STATS = ['runs', 'crystals', 'gunships', 'smashes', 'rages', 'closeCalls', 'bestScore', 'dailies', 'lastDaily',
-  'xp', 'missions', 'm_kaiju', 'm_ghidorah', 'm_mothra', 'm_stormwing', 'm_rex'];
+  'xp', 'missions', 'm_kaiju', 'm_ghidorah', 'm_mothra', 'm_stormwing', 'm_rex', 'm_ramhead'];
 
 /** Kaiju XP from level k to level k + 1: 200, 300, 400… */
 export const levelStep = (k) => 100 + 100 * k;
