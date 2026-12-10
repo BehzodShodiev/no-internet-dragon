@@ -124,6 +124,28 @@ export const MONSTERS = [
       },
     ]),
   },
+  {
+    id: 'dunegolem', name: 'Dune Golem', variant: 'dunegolem', voice: 0.7, sound: { roar: 'growl', breath: 'dust' },
+    attackName: 'SANDBLAST', trait: 'sand', since: 20798,
+    note: 'A giant of packed desert sand, lit from inside. SANDFORM: the first hit in each stage turns it to sand instead of ending the run, and it re-forms a moment later. That safety net is an edge: score ×0.85.',
+    goal: { stat: 'bestL1', need: 8000, text: 'Score 8,000 in one Desert run' },
+    skins: looks({
+      id: 'dunegolem', name: 'Dune', note: 'Packed sand, amber light in the cracks', swatch: 0xb08a57,
+      skin: [1, 1, 1], plate: [1, 1, 1], glow: 0xffb347, eye: 0xffc04a, crack: 0xff9a2a, crackGain: 0.8, metal: 0, rough: 1,
+      beam: [[1.7, 1.25, 0.45], [3.4, 3.0, 1.9]], spark: [3.0, 2.4, 1.0], hitX: 1, score: 0.85,
+    }, [
+      {
+        id: 'golem-redrock', name: 'Red Rock', note: 'Red sandstone, ember light', swatch: 0x9a4a2c, earn: mastery('m_dunegolem', 1500, 'the Dune Golem'),
+        skin: [1.35, 0.72, 0.55], eye: 0xffe14a, crack: 0xff5a1a, crackGain: 1.0,
+        beam: [[1.9, 0.6, 0.2], [3.4, 2.2, 1.0]], spark: [3.2, 1.4, 0.5],
+      },
+      {
+        id: 'golem-glass', name: 'Desert Glass', note: 'Fused sand turned to green glass', swatch: 0x5f8f6a, earn: mastery('m_dunegolem', 4000, 'the Dune Golem'),
+        skin: [0.6, 1.0, 0.75], eye: 0xb0fff0, crack: 0x7dffb0, crackGain: 0.7, metal: 0.25, rough: 0.3, sheen: 0x9fffd0,
+        beam: [[0.5, 1.8, 1.0], [2.2, 3.4, 2.8]], spark: [1.2, 3.0, 2.0],
+      },
+    ]),
+  },
 ];
 
 // earned looks are cosmetic: the build and score factor of the monster's own look

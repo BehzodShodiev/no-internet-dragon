@@ -27,6 +27,12 @@ export const TRAITS = {
     key: 'Its headbutt (→) breaks rocks and steel barriers too, reaches farther and recovers faster after a miss.',
     touch: 'Its headbutt (the claw button) breaks rocks and steel barriers too, reaches farther and recovers faster after a miss.',
   },
+  // the Dune Golem: the hit that would end the run turns it to sand instead; it re-forms a moment later (once per stage)
+  sand: {
+    name: 'SANDFORM',
+    key: 'The first hit in each stage turns it to sand instead of ending the run: it re-forms a moment later.',
+    touch: 'The first hit in each stage turns it to sand instead of ending the run: it re-forms a moment later.',
+  },
   // Storm Wing: hold duck in mid-air to dive; the sonic boom on landing shatters what is just ahead
   dive: {
     name: 'SONIC DIVE',
@@ -37,6 +43,8 @@ export const TRAITS = {
 
 /** SKULL BASH (Ramhead): smash reach multiplier, cooldown after a miss (s), and the solids it breaks, with their points. */
 export const BASH = { reach: 1.35, miss: 0.25, breaks: { rock: 15, hedgehog: 15 } };
+/** SANDFORM (the Dune Golem): seconds as a cloud of sand, and seconds that obstacles pass through it (no points, no close calls). */
+export const SAND = { scatter: 0.55, ghost: 1.3 };
 /** Breath duration in seconds for a trait (others use the default). */
 export const BREATH_TIME = { scale: 1.6 };
 /** Gravity multiplier while diving (Storm Wing), instead of the fast fall's. */

@@ -11,7 +11,7 @@ import { Dragon, DRAGON_SCALE, HD_VARIANTS } from '../entities/Dragon.js';
 import { Moth } from '../entities/Moth.js';
 import { StormWing } from '../entities/StormWing.js';
 import { Obstacles, SMASH, SILENT, TALL } from '../entities/Obstacles.js';
-import { TRAITS, BREATH_TIME, DIVE_FALL, DIVE_WINDOW, BASH } from './Traits.js';
+import { TRAITS, BREATH_TIME, DIVE_FALL, DIVE_WINDOW, BASH, SAND } from './Traits.js';
 import { Crystals } from '../entities/Crystals.js';
 import { Gunship } from '../entities/Boss.js';
 import { Dreadnought } from '../entities/Dreadnought.js';
@@ -128,8 +128,10 @@ export class Game {
     this.levelIndex = Math.min(LEVELS.length - 1, Math.max(0, Number(store.get('dragon.level', 0)) || 0));
     this.level = LEVELS[this.levelIndex];
     this.stages.setLevel(this.level);
-    // local bests per level (the Desert keeps the pre-levels key)
     this.progress = new Progress();
+    // local bests per level (the Desert keeps the pre-levels key); they also seed the per-level best stats
+    this.localBests = LEVELS.map((lv) => Number(store.get(lv.id === 1 ? 'dragon.hi' : `dragon.hi.${lv.id}`, 0)) || 0);
+    LEVELS.forEach((lv, i) => this.progress.max(`bestL${lv.id}`, this.localBests[i]));
     // a goal reached in a run that ended without a death (tab closed) unlocks now, before the saved pick is restored
     this.lateUnlocks = this.progress.check(MONSTERS);
     checkTrophies(this.progress); // lifetime trophies already earned before trophies existed
@@ -147,7 +149,6 @@ export class Game {
     this.skin = SKINS[this.skinIndex];
     this.scoreK = this.skin.hitX; // score factor of the current look (see _applyLook)
     this.gliding = false;
-    this.localBests = LEVELS.map((lv) => Number(store.get(lv.id === 1 ? 'dragon.hi' : `dragon.hi.${lv.id}`, 0)) || 0);
     this.state = 'loading';
     this.time = 0;
     this.scroll = 0;
@@ -246,6 +247,11 @@ export class Game {
     if (this.modeRun && this.level.id !== this.modeRun.stages[0].world && this.obstacles) { this.level = worldLevel(this.modeRun, this.modeRun.stages[0].world); }
     this.seed = this.daily ? this.daily.seed : (this.seedBase + this.runCount++) >>> 0;
     this.airJumps = 1; // the Hydra's WING FLAP
+    this.sandLeft = 1; // the Dune Golem's SANDFORM: one per stage
+    this.sandSaves = 0;
+    this.sandT = 0; // seconds left as a cloud of sand
+    this.ghostT = 0; // seconds that obstacles pass through it
+    if (this.dragon) this.dragon.group.visible = true;
     this.diveT = 0; // Storm Wing's SONIC DIVE window
     this.breathDur = CFG.breathTime;
     this.burstT = 0;
@@ -1103,6 +1109,61 @@ export class Game {
     this._popup(n ? `CRYSTAL BURST ×${n}` : 'CRYSTAL BURST', 2, 3.2, 'close');
   }
 
+  /**
+   * SANDFORM (the Dune Golem): the hit that would have ended the run turns it into a cloud of sand instead. It re-forms
+   * a moment later; until then obstacles pass through it, with nothing broken and nothing scored. One per stage, and the
+   * combo is lost.
+   */
+  _sandform() {
+    this.sandLeft--;
+    this.sandSaves++;
+    this.sandT = SAND.scatter;
+    this.ghostT = SAND.ghost;
+    this.dragon.group.visible = false;
+    this._setChain(0);
+    this._sandBurst(1);
+    this.audio.breath(0.6, 'dust');
+    this.audio.land();
+    this.rig.shake(0.35);
+    this._haptic(35);
+    this._popup('SANDFORM!', 1.5, 3.8, 'close');
+    this.hud.toast('Sandform! The next hit in this stage is real', 1800);
+  }
+
+  /** The sand cloud swirls, then the Golem re-forms and flickers while obstacles still pass through it. */
+  _updateSand(dt) {
+    this.ghostT = Math.max(0, this.ghostT - dt);
+    if (this.sandT > 0) {
+      this.sandT -= dt;
+      const p = this.dragon.group.position;
+      for (let i = 0; i < 3; i++) {
+        const a = Math.random() * Math.PI * 2;
+        this.dust.emit(p.x + Math.cos(a) * 1.4, p.y + 0.6 + Math.random() * 2.2, Math.sin(a) * 0.8, -Math.sin(a) * 3, 0.4 + Math.random(), Math.cos(a) * 2,
+          0.5, 0.9, 2.0, 0.66, 0.46, 0.24, 0.7, 2, 0, 1);
+      }
+      if (this.sandT <= 0) this._sandBurst(-1);
+    }
+    this.dragon.group.visible = this.sandT <= 0 && (this.ghostT <= 0 || Math.floor(this.ghostT * 14) % 2 === 0);
+  }
+
+  /** dir 1: sand bursts out of the Golem, with sparks of the light inside it; -1: it pours back in (re-forming). */
+  _sandBurst(dir) {
+    const p = this.dragon.group.position;
+    for (let i = 0; i < 64; i++) {
+      const a = Math.random() * Math.PI * 2, h = 0.3 + Math.random() * 2.6, r = 0.4 + Math.random() * (dir > 0 ? 0.6 : 2.4);
+      const v = dir > 0 ? 3 + Math.random() * 5 : -(4 + Math.random() * 3);
+      const k = 0.85 + Math.random() * 0.3; // darker ochre than the desert floor, so the cloud reads on sand
+      this.dust.emit(p.x + Math.cos(a) * r, p.y + h, Math.sin(a) * r * 0.6, Math.cos(a) * v, dir > 0 ? 1 + Math.random() * 2 : 0.2, Math.sin(a) * v * 0.6,
+        dir > 0 ? 1.0 + Math.random() * 0.7 : 0.35, 1.0, dir > 0 ? 3.4 : 1.4, 0.64 * k, 0.44 * k, 0.22 * k, 0.8, dir > 0 ? 2.2 : 0.5, dir > 0 ? -0.5 : 0, 1);
+    }
+    const [r, g, b] = this.skin.beam[0], m = Math.max(r, g, b);
+    for (let i = 0; i < (dir > 0 ? 26 : 12); i++) {
+      const a = Math.random() * Math.PI * 2, v = dir > 0 ? 4 + Math.random() * 6 : 2;
+      this.sparks.emit(p.x + 0.4, p.y + 1.4 + Math.random(), 0, Math.cos(a) * v, Math.sin(a) * v, (Math.random() - 0.5) * 3,
+        0.4 + Math.random() * 0.3, 0.3, 0.05, (r / m) * 2.4, (g / m) * 2.4, (b / m) * 2.4, 1, 1.2, 4, 1);
+    }
+  }
+
   /** SONIC DIVE (Storm Wing): the boom on landing shatters smashable things just ahead (not tall ones). */
   _sonicBoom() {
     const before = this.smashes;
@@ -1393,6 +1454,7 @@ export class Game {
     const run = (this.lastRun = { score: s, posted: false, seed: this.seed });
     this.progress.add('runs');
     this.progress.max('bestScore', s);
+    if (!this.daily && !this.modeRun) this.progress.max(`bestL${this.level.id}`, s);
     this._payXP(s);
     const unlocked = this.progress.check(MONSTERS);
     const f = this.feats;
@@ -1579,8 +1641,15 @@ export class Game {
       this._refreshShop();
       if (this.state === 'title') this._renderMissions();
     }
-    // your best on each level is the higher of this browser's and the board's
+    // your best on each level is the higher of this browser's and the board's (and counts for the per-level best stats)
     const bests = LEVELS.map((lv, i) => Math.max(this.localBests[i], b.myBest(lv.field)));
+    if (LEVELS.some((lv, i) => bests[i] > (this.progress.stats[`bestL${lv.id}`] || 0))) {
+      LEVELS.forEach((lv, i) => this.progress.max(`bestL${lv.id}`, bests[i]));
+      const fresh = this.progress.check(MONSTERS);
+      if (!this.sim) this.progress.save();
+      if (fresh.length) this.hud.toast(`${fresh[0].name} unlocked! Pick it in Monsters.`, 4200);
+      this.hud.renderMonsters(this.progress, this.monster.id, b.isOwner);
+    }
     this._renderDaily();
     if (this.daily || this.modeRun) {
       const db = this.daily ? this._dailyBest() : this._modeBest(this.modeRun);
@@ -1891,6 +1960,7 @@ export class Game {
   }
 
   _passObstacle(o, clearance) {
+    if (this.ghostT > 0) clearance = Infinity; // passing through the Dune Golem's sand is no close call
     let c = this.chain + 1;
     // dodging the gunship's fire charges the breath (capped just short of full, so the ready cue still plays)
     if (this.boss.active && (o.type === 'missile' || o.type === 'shock' || o.mine || (o.type === 'shell' && o.vm))) {
@@ -2184,6 +2254,7 @@ export class Game {
   // ------------------------------------------------------------------ stages and the boss
   _enterStage(st, delay = 0) {
     if (this.modeRun && st.world && st.world !== this.level.id) this._switchWorld(st.world);
+    this.sandLeft = 1; // SANDFORM: one per stage
     // the city stays built for the whole Night City level (siege and gunship included)
     this.city.setActive(this.level.biome === 'city');
     if (st.boss) {
@@ -2443,6 +2514,7 @@ export class Game {
       }
     }
     this.graceT = Math.max(0, this.graceT - dt);
+    if (this.ghostT > 0) this._updateSand(dt);
     this.rageK += ((this.rageT > 0 ? 1 : 0) - this.rageK) * (1 - Math.exp(-realDt * 5));
     this.speed = this.pace * (1 + (CFG.pace3d - 1) * hard) * (1 + CFG.rageSpeed * this.rageK);
 
@@ -2731,6 +2803,8 @@ export class Game {
           if (hit.script && !hit.script.retried) this.obstacles.script.unshift({ ...hit.script, retried: true });
           if (this.bootcamp.wait?.o === hit) { this.bootcamp.wait = null; this.hud.coach(''); }
           this.graceT = 0.6;
+        } else if (this.ghostT > 0) {
+          // SANDFORM: it passes through the sand (nothing breaks, nothing scores)
         } else if (hit.smash === 'parry' && (this.rageT > 0 || this.graceT > 0)) this._parry(hit); // Rage shrugs a ram off
         else if (this.rageT > 0 && hit.smash === 'reflect') {
           // in Kaiju Rage, shells and missiles that touch you are batted straight back
@@ -2741,7 +2815,8 @@ export class Game {
         } else if (this.rageT > 0 || this.graceT > 0) {
           hit.dead = true; // Kaiju Rage smashes straight through
           this._explode(hit);
-        } else this._die();
+        } else if (this.monster.trait === 'sand' && this.sandLeft > 0) this._sandform();
+        else this._die();
       }
       if (this.state === 'running') {
         let rear = Infinity;

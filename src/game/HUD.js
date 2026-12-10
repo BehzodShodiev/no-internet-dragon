@@ -485,6 +485,7 @@ export class HUD {
       ghidorah: 'linear-gradient(135deg, #10302a, #2a6650 55%, #b3c294)',
       rex: 'linear-gradient(135deg, #2c3618, #5c6b2e 50%, #c4925a)',
       ramhead: 'radial-gradient(circle at 70% 30%, #efe6cf 0 16%, transparent 17%), linear-gradient(135deg, #2f2c28, #6b645a 55%, #c9b58f)',
+      dunegolem: 'radial-gradient(circle at 30% 70%, #ffb347 0 7%, transparent 8%), linear-gradient(135deg, #5a4026, #b08a57 55%, #e8d3a2)',
       stormwing: 'linear-gradient(160deg, #1a2230, #2b394b 45%, #7fe8ff 47%, #2b394b 50%, #5a6e86)',
       mothra: 'radial-gradient(circle at 76% 26%, #faf8ec 0 9%, transparent 10%), radial-gradient(circle at 80% 23%, #8ac0a0 0 8%, transparent 9%), linear-gradient(135deg, #704078, #80c096 45%, #d6ecc0)',
     });

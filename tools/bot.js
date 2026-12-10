@@ -8,9 +8,9 @@
 (() => {
   const g = window.__game;
   const SMASHER = !!window.__smasher;
-  window.__bot = { jumps: 0, ducks: 0, deaths: 0, maxScore: 0, breaths: 0, smashes: 0, glides: 0, glideTime: 0, drops: 0, runs: 1, log: [], bossTimes: [] };
+  window.__bot = { jumps: 0, ducks: 0, deaths: 0, saves: 0, maxScore: 0, breaths: 0, smashes: 0, glides: 0, glideTime: 0, drops: 0, runs: 1, log: [], bossTimes: [] };
   const B = window.__bot;
-  let holding = false, ducking = false, fightT = -1;
+  let holding = false, ducking = false, fightT = -1, lastSaves = 0;
 
   function step(dt) {
     if (window.__botStop) return;
@@ -26,6 +26,14 @@
       return;
     }
     if (g.state !== 'running') return;
+    // a Sandform save (the Dune Golem) means the bot was hit: logged like a death, and botmatrix counts it as one
+    if ((g.sandSaves || 0) > lastSaves) {
+      lastSaves = g.sandSaves;
+      B.saves++;
+      B.log.push({ save: true, seed: g.seed, score: g.score | 0, stage: g.stages.key, loop: g.stages.cycle, speed: +g.speed.toFixed(1), y: +g.y.toFixed(2), duck: g.ducking,
+        near: g.obstacles.active.filter((o) => o.x > -6 && o.x < 9).map((o) => o.type + '/' + (o.ty ?? o.y).toFixed(2) + '@' + o.x.toFixed(1)) });
+    }
+    if (!g.sandSaves) lastSaves = 0;
     B.maxScore = Math.max(B.maxScore, g.score | 0);
     // boss fight lengths (game seconds from its first shot to its fall), for the fight-time targets
     if (g.boss.state === 'fight' && fightT < 0) fightT = g.time;
