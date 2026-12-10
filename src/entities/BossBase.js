@@ -102,7 +102,9 @@ export class BossBase {
       this._fightPose(dt, time, ctx);
       this.cool -= dt;
       this.hold = Math.max(0, this.hold - dt);
-      if (this.cool <= 0 && !this.queue.length && this._ready()) this._attack();
+      // the next attack waits for the cooldown and for the last attack's danger to pass (hold), which a hit
+      // can't shorten (a hit during a volley can run the cooldown out before the volley has even been fired)
+      if (this.cool <= 0 && this.hold <= 0 && !this.queue.length && this._ready()) this._attack();
       for (let i = this.queue.length - 1; i >= 0; i--) {
         const s = this.queue[i];
         s.t -= dt;

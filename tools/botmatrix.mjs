@@ -30,6 +30,9 @@ const dailyN = A.daily ? Number(A.daily) : 0;
 if (dailyN) {
   const today = Math.floor(Date.now() / 864e5);
   for (let k = 0; k < dailyN; k++) for (const view of views) jobs.push({ daily: today + k, view });
+} else if (A.modes) {
+  // --modes tour,rush: each mode in 2D and 3D with every monster
+  for (const mode of String(A.modes).split(',')) for (const view of views) for (const monster of monsters) jobs.push({ mode, view, monster, seed: seeds[0], level: 1 });
 } else for (const seed of seeds) for (const level of levels) for (const view of views) for (const monster of monsters) jobs.push({ level, view, monster, seed });
 
 const { url, close } = await serve(A.url);
@@ -50,7 +53,7 @@ async function runJob(s, j) {
       return JSON.stringify({ level: g.level.id, monster: g.monster.id, seed: g.seedBase, mod: g.daily.mod.id }); })()`);
     Object.assign(j, JSON.parse(d));
   }
-  const setup = j.daily ? j.monster : await s.evaluate(`(() => { const g = window.__game; g.selectLevel(${j.level - 1}, true);
+  const setup = j.daily ? j.monster : await s.evaluate(`(() => { const g = window.__game; ${j.mode ? `g.setMode('${j.mode}');` : `g.selectLevel(${j.level - 1}, true);`}
     if (g.rig.mode !== '${j.view}') { g.rig.setMode('${j.view}'); g.rig.raw = g.rig.blend = '${j.view}' === '3d' ? 1 : 0; g.hud.setView('${j.view}'); }
     g.selectMonster('${j.monster}', true); return g.monster.id + '/' + g.level.id + '/' + g.rig.mode; })()`);
   if (typeof setup !== 'string' || !setup.startsWith(j.monster)) return { ...j, error: 'setup ' + JSON.stringify(setup) };
@@ -65,7 +68,7 @@ async function runJob(s, j) {
     const st = await s.evaluate(`(() => { const g = window.__game, B = window.__bot; return { t: g.time, loops: g.stages.cycle, deaths: B.deaths, score: g.score | 0, stage: g.stages.number, gunships: g.bossesDowned, state: g.state, monster: g.monster.id, level: g.level.id, seed: g.seedBase }; })()`);
     if (!st || st.__error) return { ...j, error: 'eval ' + JSON.stringify(st) };
     // the run must still be the one that was asked for (a page reload would silently swap it)
-    if (st.monster !== j.monster || st.level !== j.level || st.seed !== j.seed) return { ...j, error: `wrong run: ${st.monster} L${st.level} seed ${st.seed}` };
+    if (st.monster !== j.monster || (!j.mode && st.level !== j.level) || st.seed !== j.seed) return { ...j, error: `wrong run: ${st.monster} L${st.level} seed ${st.seed}` };
     const gameT = st.t - start;
     if (st.deaths > 0 || st.loops >= loops || gameT > maxGame) {
       const B = await s.evaluate('JSON.stringify(window.__bot)');
@@ -89,7 +92,7 @@ await Promise.all(Array.from({ length: Math.min(workers, jobs.length) }, async (
       try { r = await runJob(s, j); } catch (e) { r = { ...j, error: String(e) }; }
     }
     results.push(r);
-    const tag = j.daily ? `day ${j.daily} ${j.mod} L${j.level} ${j.view} ${String(j.monster).padEnd(8)}` : `L${j.level} ${j.view} ${j.monster.padEnd(8)} seed ${j.seed}`;
+    const tag = j.mode ? `${j.mode} ${j.view} ${j.monster.padEnd(8)}` : j.daily ? `day ${j.daily} ${j.mod} L${j.level} ${j.view} ${String(j.monster).padEnd(8)}` : `L${j.level} ${j.view} ${j.monster.padEnd(8)} seed ${j.seed}`;
     if (r.error) console.log(`ERROR ${tag}: ${r.error}`);
     else console.log(`${r.deaths ? 'FAIL ' : r.timedOut ? 'SLOW ' : 'pass '} ${tag}: ${r.deaths} deaths, loop ${r.loops}, ${r.gameTime}s game, score ${r.score}, ${r.gunships} gunships${r.glides ? `, ${r.glides} glides` : ''}`);
     if (r.deaths) for (const d of r.log) console.log('   death:', JSON.stringify(d));

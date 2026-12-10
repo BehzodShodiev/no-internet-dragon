@@ -964,3 +964,15 @@ kbd {
 .dc-body small { display: block; font: 400 11.5px/1.3 var(--ui); color: var(--ink-dim); }
 .dc-best { font: 700 12px/1 var(--ui); color: var(--gold, #ffd25a); white-space: nowrap; }
 @media (max-height: 520px) { .dc-body small { display: none; } .daily-card { margin-top: 0; } }
+
+/* World Tour and Boss Rush (title) */
+.modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: -4px 0 14px; }
+.mode-card {
+  display: grid; gap: 2px; padding: 8px 12px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.16); background: rgba(255, 255, 255, 0.05);
+  color: inherit; text-align: left; cursor: pointer; touch-action: manipulation; font: inherit;
+}
+.mode-card:hover, .mode-card:focus-visible { background: rgba(255, 255, 255, 0.12); outline: none; }
+.mode-card b { font: 800 11px/1.2 var(--ui); letter-spacing: 0.12em; }
+.mode-card small { font: 400 11.5px/1.3 var(--ui); color: var(--ink-dim); }
+.mc-best { font: 700 11px/1 var(--ui); color: var(--gold, #ffd25a); min-height: 11px; }
+@media (max-height: 520px) { .mode-card small { display: none; } .modes { margin-top: 0; } }

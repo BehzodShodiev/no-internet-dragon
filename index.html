@@ -8,6 +8,7 @@
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <title>No Internet Dragon</title>
+    <meta name="claude:search" content="A browser endless runner game in 2D or 3D, in the style of the classic offline runner. Play a giant monster that jumps, ducks, smashes and breathes fire through a desert outpost, a night city and a volcano fortress, fighting bosses. Pick monsters and skins, earn trophies, play the Daily Challenge, World Tour and Boss Rush, and climb a company leaderboard." />
   </head>
   <body>
     <canvas id="scene" aria-label="Game view"></canvas>
@@ -112,6 +113,10 @@
           <span class="dc-body"><b id="daily-what"></b><small id="daily-mod"></small></span>
           <span class="dc-best" id="daily-best"></span>
         </button>
+        <div class="modes">
+          <button id="btn-tour" class="mode-card" type="button"><b>WORLD TOUR</b><small>All three worlds in one run</small><span class="mc-best" id="tour-best"></span></button>
+          <button id="btn-rush" class="mode-card" type="button"><b>BOSS RUSH</b><small>Every boss back to back</small><span class="mc-best" id="rush-best"></span></button>
+        </div>
         <div class="skins-row">
           <div class="monster-line">
             <button id="btn-monsters" class="monster-btn" type="button" title="Monsters (B)">

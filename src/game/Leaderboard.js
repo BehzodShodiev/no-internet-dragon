@@ -4,7 +4,7 @@
 // time the board renders. Outside claude.ai (dev server, offline build) the boards stay switched off.
 const TOP = 50;
 const MAX_SCORE = 999999;
-export const BOARD_FIELDS = ['best', 'l2', 'l3', 'daily'];
+export const BOARD_FIELDS = ['best', 'l2', 'l3', 'daily', 'tour', 'rush'];
 // The Daily board stores day * DAY + score (day: days since 1970, UTC), so today's scores sort first and
 // older days read as 0. Your own 'daily' value is kept in that stored form (this.mine.daily).
 const DAY = 1e6;

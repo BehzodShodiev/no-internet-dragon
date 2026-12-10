@@ -1,7 +1,7 @@
 // Levels and their stage loops. Each level is its own world with its own leaderboard, and loops through
 // its stages, faster every time round. Progress is measured in distance points (the score before combo
 // multipliers), so stage pacing doesn't depend on how many combos the player farms.
-const STAGE = {
+export const STAGE = {
   desert: { key: 'desert', title: 'DESERT RUN', length: [300, 240] }, // [first loop, later loops]
   army: { key: 'army', title: 'ARMY OUTPOST', length: [420, 360] },
   boss: { key: 'boss', title: 'GUNSHIP INCOMING', boss: true },

@@ -18,6 +18,7 @@ import { Dreadnought } from '../entities/Dreadnought.js';
 import { SCRIPT, PROMPTS, COACH_SLOW, COACH_WAIT, ANSWERS, wantsBootcamp } from './Bootcamp.js';
 import { ACHIEVEMENTS, checkTrophies, grant, closestTrophy, trophyProgress } from './Achievements.js';
 import { dailyFor, dayId } from './Daily.js';
+import { MODES, worldLevel, timeBonus } from './Modes.js';
 import { SKINS } from '../entities/Skins.js';
 import { MONSTERS } from '../entities/Monsters.js';
 import { Progress } from './Progress.js';
@@ -237,6 +238,7 @@ export class Game {
 
   /** Per-run state shared by the first start and every restart. */
   _resetRun() {
+    if (this.modeRun && this.level.id !== this.modeRun.stages[0].world && this.obstacles) { this.level = worldLevel(this.modeRun, this.modeRun.stages[0].world); }
     this.seed = this.daily ? this.daily.seed : (this.seedBase + this.runCount++) >>> 0;
     this.airJumps = 1; // the Hydra's WING FLAP
     this.diveT = 0; // Storm Wing's SONIC DIVE window
@@ -479,6 +481,7 @@ export class Game {
   selectLevel(index, instant = false) {
     const wasDaily = this.daily;
     this.daily = null;
+    this.modeRun = null;
     if (wasDaily && this._dailyPrev && this._dailyPrev !== this.monster.id) this.selectMonster(this._dailyPrev);
     index = (index + LEVELS.length) % LEVELS.length;
     this.levelIndex = index;
@@ -524,6 +527,75 @@ export class Game {
     return d;
   }
 
+  // ------------------------------------------------------------------ World Tour and Boss Rush
+  /** Sets up a mode ('tour' | 'rush') in its first world, without starting it. */
+  setMode(id) {
+    if (this.state !== 'title' && this.state !== 'over') return null;
+    const mode = MODES[id];
+    if (this.daily) this.selectLevel(this.levelIndex, true); // leaves the daily (and its featured monster)
+    this.modeRun = mode;
+    this.level = worldLevel(mode, mode.stages[0].world);
+    this.stages.setLevel({ ...this.level, stages: mode.stages });
+    this.hud.boardField = mode.field;
+    if (this.obstacles) {
+      this.obstacles.reset();
+      this.crystals.clear();
+      this.debris.clear();
+      this.blasts?.clear();
+      this.supply?.clear();
+      this._setupWorld(true);
+    }
+    this.hi = this._modeBest(mode);
+    this.hud.setHi(this.hi);
+    this._onBoard();
+    return mode;
+  }
+
+  /** Plays a mode (from the title or the game-over screen). */
+  startMode(id) {
+    this.audio.init();
+    if (!this.setMode(id)) return;
+    if (this.state === 'title') this._startIntro();
+    else { this.overT = 1; this._restart(); }
+  }
+
+  _modeBest(mode) {
+    return Math.max(Number(store.get(`dragon.hi.${mode.id}`, '0')) || 0, this.board.myBest(mode.field));
+  }
+
+  /** A mode's run starts: a Boss Rush opens on a boss (with the breath full). */
+  _modeStart() {
+    const m = this.modeRun;
+    if (!m) return;
+    if (m.breathFull) this.charge = 1;
+    if (this.stages.current.boss) this._enterStage(this.stages.current);
+  }
+
+  /**
+   * A mode's run moves into another world (behind the Crystal Rush after a boss): the level settings
+   * become that world's, and the sky, ground, scenery, city or volcano, sound and rules follow.
+   */
+  _switchWorld(world) {
+    const lv = (this.level = worldLevel(this.modeRun, world));
+    this.env.setBiome(lv.biome, false);
+    this.audio.setBiome(lv.biome);
+    this.scenery.setBiome(lv.biome);
+    this.obstacles.setBiome(lv.biome);
+    this.city.reset();
+    if (lv.biome === 'city') this.city.prefill();
+    this.volcano.setActive(lv.biome === 'volcano');
+    this.obstacles.levelTight = lv.tight;
+    if (lv.time != null) this.dayT = lv.time;
+    else if (this.dayT > 0.45) this.dayT = lv.startT;
+    this.env.setTimeOfDay(this.dayT);
+    this.bosses.gunship.mat.color.set(lv.id === 3 ? 0xff9a80 : lv.id === 2 ? 0xc4d0ff : 0xffffff);
+    // the swap happens in a flash of dust
+    this.flash = 0.45;
+    this.flashColor.setRGB(1, 0.92, 0.8);
+    this._dustBurst(2, 50, 6);
+    this.hud.toast(`Entering ${lv.name}`, 1800);
+  }
+
   /** Plays today's challenge (from the title or the game-over screen). */
   startDaily() {
     this.audio.init();
@@ -543,6 +615,10 @@ export class Game {
     const d = dailyFor(dayId());
     const $ = (id) => document.getElementById(id);
     if (!$('daily-what')) return;
+    for (const m of Object.values(MODES)) {
+      const b = this._modeBest(m);
+      if ($(`${m.id}-best`)) $(`${m.id}-best`).textContent = b ? `BEST ${b.toLocaleString('en-US')}` : '';
+    }
     $('daily-what').textContent = `${d.base.name} · ${d.monster.name} · ${d.mod.name}`;
     $('daily-mod').textContent = `${d.mod.desc}. Same seed for everyone, today only.`;
     const best = this._dailyBest();
@@ -876,6 +952,8 @@ export class Game {
     });
     click('btn-start', () => this._onJump());
     click('btn-daily', () => this.startDaily());
+    click('btn-tour', () => this.startMode('tour'));
+    click('btn-rush', () => this.startMode('rush'));
     click('btn-restart', () => this._onJump());
     click('btn-menu-over', () => this._toTitle());
     click('btn-resume', () => this.togglePause(false));
@@ -1039,6 +1117,7 @@ export class Game {
     this.pendingBanner = { t: 0.4, sub: `LEVEL ${this.level.id} · STAGE 1`, title: this.stages.current.title, kind: '' };
     if (wantsBootcamp(this, store)) this._beginBootcamp();
     else this._monsterTip();
+    this._modeStart();
   }
 
   /** A monster was just unlocked: its card full screen, with Play now (pick it and run) or Later. */
@@ -1179,6 +1258,7 @@ export class Game {
     this.hud.banner(`LEVEL ${this.level.id} · STAGE 1`, this.stages.current.title);
     if (wantsBootcamp(this, store)) this._beginBootcamp();
     else this._monsterTip();
+    this._modeStart();
   }
 
   /** From the game-over screen back to the level picker. */
@@ -1198,7 +1278,7 @@ export class Game {
     this.timeScale = 1;
     this.lastRun = null;
     this.state = 'title';
-    if (this.daily) this.selectLevel(this.levelIndex, true);
+    if (this.daily || this.modeRun) this.selectLevel(this.levelIndex, true);
     this.hud.setMenu(true);
     this.hud.show('title', true);
     this._renderDaily();
@@ -1227,6 +1307,8 @@ export class Game {
       this.hi = s;
       if (this.daily) {
         if (!this.sim) store.set('dragon.daily', `${this.daily.day}:${s}`);
+      } else if (this.modeRun) {
+        if (!this.sim) store.set(`dragon.hi.${this.modeRun.id}`, String(s));
       } else {
         this.localBests[this.levelIndex] = Math.max(this.localBests[this.levelIndex], s);
         if (!this.sim) store.set(this.level.id === 1 ? 'dragon.hi' : `dragon.hi.${this.level.id}`, String(this.localBests[this.levelIndex]));
@@ -1426,8 +1508,8 @@ export class Game {
     // your best on each level is the higher of this browser's and the board's
     const bests = LEVELS.map((lv, i) => Math.max(this.localBests[i], b.myBest(lv.field)));
     this._renderDaily();
-    if (this.daily) {
-      const db = this._dailyBest();
+    if (this.daily || this.modeRun) {
+      const db = this.daily ? this._dailyBest() : this._modeBest(this.modeRun);
       if (db > this.hi && this.state !== 'running') { this.hi = db; this.hud.setHi(db); }
     } else if (bests[this.levelIndex] > this.hi && this.state !== 'running') {
       this.hi = bests[this.levelIndex];
@@ -2013,14 +2095,16 @@ export class Game {
 
   // ------------------------------------------------------------------ stages and the boss
   _enterStage(st, delay = 0) {
+    if (this.modeRun && st.world && st.world !== this.level.id) this._switchWorld(st.world);
     // the city stays built for the whole Night City level (siege and gunship included)
     this.city.setActive(this.level.biome === 'city');
     if (st.boss) {
       this.obstacles.spawning = false;
       this.obstacles.pendingShooter = false;
       this.bossPending = true;
+      if (this.modeRun?.breathFull) this.charge = 1; // Boss Rush: the Crystal Rush between bosses refills the breath
       const next = this._nextBoss();
-      this.hud.banner('WARNING', next.id === 'gunship' ? st.title : `${next.noun.toUpperCase()} INCOMING`, 'warn');
+      this.hud.banner(this.modeRun?.id === 'rush' ? `BOSS ${this.bossesSeen + 1}` : 'WARNING', next.id === 'gunship' ? st.title : `${next.noun.toUpperCase()} INCOMING`, 'warn');
       this.audio.alarm();
       return;
     }
@@ -2033,6 +2117,7 @@ export class Game {
 
   /** The boss of the next fight: the level's bosses take turns (most levels have only the gunship). */
   _nextBoss() {
+    if (this.stages.current.bossId) return this.bosses[this.stages.current.bossId];
     const ids = this.level.bosses || ['gunship'];
     return this.bosses[ids[this.bossesSeen % ids.length]];
   }
@@ -2048,6 +2133,7 @@ export class Game {
         this.bossPending = false;
         // each gunship downed makes the next one tougher; harder levels add one more hit point
         this.boss = this._nextBoss();
+        this.bossStartT = this.time;
         this.boss.start(this.bossesDowned + (this.level.tight ? 1 : 0), this._bossHome(), mulberry32(hash32(this.seed, 1000 + this.bossesSeen)), { move: this.level.bossMove });
         this.bossesSeen++;
         if (this.boss.id === 'dreadnought') this._tip('dreadnought', this.coarseMQ.matches
@@ -2088,7 +2174,12 @@ export class Game {
     this.progress.add('gunships');
     if (source === 'reflect') this.feats.reflectKill = true;
     if (boss.id === 'dreadnought') this.feats.dreadnoughts++;
-    const pts = this._pts(CFG.bossPoints);
+    let pts = this._pts(CFG.bossPoints);
+    if (this.modeRun?.timeBonus) {
+      const bonus = this._pts(timeBonus(this.time - (this.bossStartT ?? this.time)));
+      if (bonus) this.hud.toast(`Time bonus +${bonus.toLocaleString('en-US')}`, 1600);
+      pts += bonus;
+    }
     this.score += pts;
     this.tally.boss += pts;
     this._popup(`+${pts}`, boss.x, boss.y + 1.6, 'big');
@@ -2289,7 +2380,7 @@ export class Game {
         }
       }
       // the first gunship ends the first loop; after that one comes every CFG.bossEvery points
-      const next = this.stages.update(this.dist, { bossDue: this.score >= this.nextBossScore, loopBoss: this.bossesSeen === 0 });
+      const next = this.stages.update(this.dist, this.modeRun ? { bossDue: false, loopBoss: true } : { bossDue: this.score >= this.nextBossScore, loopBoss: this.bossesSeen === 0 });
       if (this.toastAfter && (this.toastAfter.t -= realDt) <= 0) {
         this.hud.toast(this.toastAfter.text, 2600);
         this.toastAfter = null;

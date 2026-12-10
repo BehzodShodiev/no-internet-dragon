@@ -302,6 +302,9 @@ export class Dreadnought extends BossBase {
     if (s.kind === 'missile') {
       ctx.fire(s.y, this.x + 0.6 * S, 3.25 * S);
       this.turret.position.y = 2.45 - 0.05;
+      // nothing else is aimed until this missile has arrived, even after a hit: a laser warning during its
+      // flight would ask for a duck while the jump over it is still in the air (a duck there is a fast-fall)
+      this.hold = Math.max(this.hold, 1.1);
     } else if (s.kind === 'shock') {
       // the cannon pitches into the road just ahead of the blade
       const x0 = this.x - BLADE - 0.4;

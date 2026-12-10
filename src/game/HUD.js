@@ -342,12 +342,15 @@ export class HUD {
       b.addEventListener('click', (e) => { e.stopPropagation(); this.boardField = lv.field; this.onBoardTab?.(); });
       return b;
     });
-    const daily = el('button', '', 'Daily');
-    daily.type = 'button';
-    daily.setAttribute('role', 'tab');
-    daily.addEventListener('click', (e) => { e.stopPropagation(); this.boardField = 'daily'; this.onBoardTab?.(); });
-    this.tabButtons.push(daily);
-    this.tabFields = [...levels.map((lv) => lv.field), 'daily'];
+    const extra = [['daily', 'Daily'], ['tour', 'Tour'], ['rush', 'Rush']];
+    for (const [field, label] of extra) {
+      const b = el('button', '', label);
+      b.type = 'button';
+      b.setAttribute('role', 'tab');
+      b.addEventListener('click', (e) => { e.stopPropagation(); this.boardField = field; this.onBoardTab?.(); });
+      this.tabButtons.push(b);
+    }
+    this.tabFields = [...levels.map((lv) => lv.field), ...extra.map((x) => x[0])];
     $('board-tabs').replaceChildren(...this.tabButtons);
     this.levels = levels;
   }
