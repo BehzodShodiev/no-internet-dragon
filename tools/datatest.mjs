@@ -69,6 +69,14 @@ const w3 = await writes();
 const dday = Math.floor(Date.now() / 864e5);
 check('daily writes only its field, encoded', w3.length === 1 && w3[0].op === 'update' && w3[0].body.daily === dday * 1e6 + 1500 && !('best' in w3[0].body) && !('progress' in w3[0].body), JSON.stringify(w3));
 check('daily post keeps the other fields', r && r.best === 500 && r.l3 === 900 && r.progress?.stats?.crystals === 42, JSON.stringify(r));
+// 3c. Thornwood's board (a field added after launch): its post is a plain update of that one field
+await s.evaluate('window.__mockWrites.length = 0');
+await submit('l4', 4444);
+await s.evaluate('window.__game.board._writing');
+r = await row();
+const w4 = await writes();
+check('l4 writes only its field', w4.length === 1 && w4[0].op === 'update' && w4[0].body.l4 === 4444 && !['best', 'l2', 'l3', 'daily', 'progress'].some((k) => k in w4[0].body), JSON.stringify(w4));
+check('l4 post keeps the other fields', r && r.best === 500 && r.l3 === 900 && r.l4 === 4444 && r.progress?.stats?.crystals === 42, JSON.stringify(r));
 const mb = await s.evaluate("window.__game.board.myBest('daily')");
 check('daily best reads back', mb === 1500, String(mb));
 

@@ -18,7 +18,8 @@ export const MODS = [
 
 /** The challenge for a day: { day, base, level, monster, mod, seed }. level is a copy of the base level with the modifier applied. */
 export function dailyFor(day) {
-  const base = LEVELS[day % LEVELS.length];
+  const levels = LEVELS.filter((lv) => !lv.since || lv.since <= day); // a new level joins from its `since` day
+  const base = levels[day % levels.length];
   // every monster in turn (the level turns every 3 days, the modifier every 5); a new monster joins from its `since` day
   const pool = MONSTERS.filter((m) => !m.since || m.since <= day);
   const monster = pool[(day + 2) % pool.length];

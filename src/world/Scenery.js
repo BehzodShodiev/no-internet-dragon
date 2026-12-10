@@ -5,6 +5,7 @@ import { mulberry32, createNoise } from '../gfx/noise.js';
 import { buildCactus, buildRock } from '../entities/Obstacles.js';
 import { TERRAIN_PERIOD } from './Terrain.js';
 import { buildSkeleton, buildRuins, buildOasis } from './Landmarks.js';
+import { buildCanopyTree, buildFern, buildShrub } from './Jungle.js';
 
 const smooth = (a, b, x) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -80,9 +81,9 @@ export class Scenery {
     this.density = 1;
     const rand = mulberry32(31337);
 
-    const bushMat = new THREE.MeshStandardMaterial({
+    const bushMat = (this.bushMat = new THREE.MeshStandardMaterial({
       map: tex.brush, alphaTest: 0.45, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 1, metalness: 0,
-    });
+    }));
     const mesaMat = (this.mesaMat = new THREE.MeshStandardMaterial({
       vertexColors: true, map: tex.rock.map, normalMap: tex.rock.normalMap, roughness: 0.95, metalness: 0,
     }));
@@ -148,6 +149,35 @@ export class Scenery {
       kind: 'oasis', geometry: buildOasis(), material: this.oasisMat, L: P * 2, x0: -200, count: 1, rand,
       zRanges: [[-70, -46], [48, 76]], scale: [1, 1.1], shadow: false, sink: 0, yaw: true,
     });
+
+    // --- Thornwood only: ferns by the trail, rainforest giants beside it, and a wall of canopy behind
+    // (its own random stream, so the other worlds' layouts are unchanged)
+    const jr = mulberry32(4242);
+    this.jungleMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0 });
+    const fernMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0, side: THREE.DoubleSide });
+    for (const g of [buildFern(901), buildFern(902)]) {
+      this._layer({
+        kind: 'jungle', geometry: g, material: fernMat, L: P, x0: -60, count: 70, rand: jr,
+        zRanges: [[-60, -5.2], [5.2, 60]], scale: [0.7, 1.7], shadow: false, yaw: true,
+      });
+    }
+    for (const g of [buildShrub(951), buildShrub(952)]) {
+      this._layer({
+        kind: 'jungle', geometry: g, material: this.jungleMat, L: P, x0: -60, count: 36, rand: jr,
+        zRanges: [[-45, -8], [9, 45]], scale: [0.7, 1.8], shadow: true, sink: 0.2, yaw: true,
+      });
+    }
+    const giants = [0, 1, 2, 3].map((i) => buildCanopyTree(700 + i, 14 + i * 2.5));
+    for (const g of giants) {
+      this._layer({
+        kind: 'jungle', geometry: g, material: this.jungleMat, L: P, x0: -100, count: 20, rand: jr,
+        zRanges: [[-150, -24], [26, 160]], scale: [0.8, 1.3], shadow: true, sink: 0.3, yaw: true,
+      });
+      this._layer({
+        kind: 'jungle', geometry: g, material: this.jungleMat, L: P * 2, x0: -260, count: 30, rand: jr,
+        zRanges: [[-320, -130]], scale: [1.3, 2.1], shadow: false, sink: 1, yaw: true,
+      });
+    }
   }
 
   _layer({ kind = 'rock', geometry, material, L, x0, count, rand, zRanges, scale, shadow, sink = 0, yaw = false }) {
@@ -200,11 +230,14 @@ export class Scenery {
     for (const m of this.layers) {
       const k = m.userData.kind;
       // the city stands on flat paved ground: no desert props (and none floating on dunes that are gone)
-      m.userData.hidden = name === 'city' || ((k === 'cactus' || k === 'oasis') && name !== 'desert') || (k === 'bush' && name === 'volcano');
+      m.userData.hidden = name === 'city' || ((k === 'cactus' || k === 'oasis') && name !== 'desert') || (k === 'bush' && name === 'volcano') ||
+        (k === 'jungle' && name !== 'jungle');
     }
-    this.rockMat.color.set(name === 'volcano' ? 0x8a6c62 : 0xffffff);
-    this.mesaMat.color.set(name === 'volcano' ? 0x5a3028 : 0xffffff);
-    this.landmarkMat.color.set(name === 'volcano' ? 0x5c4a40 : 0xffffff); // scorched bone and stone
+    const jungle = name === 'jungle'; // moss on the rocks, forested table mountains, overgrown bones and ruins
+    this.rockMat.color.set(name === 'volcano' ? 0x8a6c62 : jungle ? 0x8a9a72 : 0xffffff);
+    this.mesaMat.color.set(name === 'volcano' ? 0x5a3028 : jungle ? 0x4c6a3c : 0xffffff);
+    this.landmarkMat.color.set(name === 'volcano' ? 0x5c4a40 : jungle ? 0x8c9a78 : 0xffffff); // scorched bone and stone
+    this.bushMat.color.set(jungle ? 0x7aaa4c : 0xffffff);
   }
 
   update(scroll, near) {

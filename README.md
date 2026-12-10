@@ -1,6 +1,6 @@
 # No Internet Dragon
 
-A realistic take on the classic offline runner. A giant crystal-backed lizard runs, jumps, ducks and smashes its way through three levels (a desert army outpost, a city at night and a volcano fortress), each ending in a gunship fight. You can switch between the classic side-scrolling **2D** view and a third-person **3D** view at any moment, even mid-run. New players start in 2D; a few seconds into each of their first three runs a hint at the bottom offers 3D (V, or the 3D button), until they have switched once.
+A realistic take on the classic offline runner. A giant crystal-backed lizard runs, jumps, ducks and smashes its way through four levels (a desert army outpost, a city at night, a volcano fortress and an old jungle), each ending in a boss fight. You can switch between the classic side-scrolling **2D** view and a third-person **3D** view at any moment, even mid-run. New players start in 2D; a few seconds into each of their first three runs a hint at the bottom offers 3D (V, or the 3D button), until they have switched once.
 
 Everything is generated in code: the creature, textures, terrain, sky and sound. The game downloads no assets and plays fully offline.
 
@@ -72,6 +72,7 @@ Pick one on the title screen (the world behind the menu changes to match) or str
 | **1 · Desert Outpost** ★ | Desert run → Army outpost → Gunship | The classic pace, with a day/night cycle. Cacti, pterodactyls, tanks, attack helicopters, watchtowers, fuel tanks, steel hedgehogs. |
 | **2 · Night City** ★★ | City rampage → City siege → the Dreadnought (from loop 2 it takes turns with the City gunship) | 12% faster, always at blue hour. A road with street lamps and pools of light, a lit skyline, cars with headlights, buildings to flatten, then the army in the streets. |
 | **3 · Volcano Fortress** ★★★ | Ashlands → Inferno fortress → Inferno gunship | 25% faster, under an ember sky. Ash with glowing lava veins, lava pools to jump, meteors that mark their landing spot and leave a burning crater, basalt pillars to smash, then the army again. |
+| **4 · Thornwood** ★★ | Jungle run → Deep thicket → Gunship over the canopy | 18% faster, in the morning mist of an old jungle (no army: the forest itself is in the way). Giant trees with buttress roots and hanging vines, too tall to jump (smash or burn them and they topple off the track), bog pools ringed with reeds to jump, mossy rocks and rolling boulders, pterodactyls under the canopy. Forested table mountains behind a wall of rainforest giants. Joins the Daily rotation on 2026-12-12. |
 
 Some tanks fire a shell first; a tank only fires when the track between it and the dragon is clear, and the shell comes with an on-screen JUMP or DUCK marker. The **gunship** hovers ahead and fires missile volleys at jump or duck height, each flagged 0.9 s before launch. The beam tilts up to meet it, and a hit never stops it firing: it retaliates sooner instead. Breath hits and reflected missiles each take one hit point (4 on the first gunship, one more on the City and Volcano and for every gunship downed), and it's worth 500 × your multiplier. The first gunship ends the first loop; after that one returns every 14,000 points (a toast tells you the next score), wherever you are in the loop. Harder levels also tighten the gaps, arm more tanks, and make you earn your power: the breath charges at 85% speed in the City and 72% on the Volcano, and during gunship fights it charges slower still on every level (75%, 65% and 60%), and Kaiju Rage needs 55 and 70 crystals instead of 40.
 
@@ -146,7 +147,7 @@ Names are original: the roster and skins avoid film-franchise names (internal id
 
 When the game is opened as a shared claude.ai artifact, it shows a live leaderboard of everyone in the organization: top five on the title screen, your rank and nearby players on the game-over screen, the full top 50 behind the trophy button, and a "next to beat" chip during a run that cheers when you overtake a colleague.
 
-- Players are identified by their claude.ai account. Each row stores only the player's opaque id and their best score on each level (`best` for the Desert, which predates levels, then `l2` and `l3`); names and photos are looked up when the board is drawn, so nobody types a name and nobody can post as someone else.
+- Players are identified by their claude.ai account. Each row stores only the player's opaque id and their best score on each level (`best` for the Desert, which predates levels, then `l2`, `l3` and `l4`); names and photos are looked up when the board is drawn, so nobody types a name and nobody can post as someone else.
 - Each player can write only their own row. The artifact's owner can remove any row.
 - Posting needs **Contributor** access to the artifact (set in its Share menu). The platform never lets view-only users write, so viewers see the board but their runs aren't posted; the game says so on the title screen, on the game-over screen and in a toast.
 - Scores are reported by the player's own browser, so a determined player could fake one; the owner can delete it.
@@ -186,7 +187,7 @@ Every part of the game's development ends with the same gates (see `tools/README
 src/
   main.js                 entry: font, WebGL check, service worker
   game/Game.js            state machine, physics, scoring, combos, rage, boss flow, main loop
-  game/Stages.js          the three levels and their stage loops
+  game/Stages.js          the four levels and their stage loops
   game/Patterns.js        pacing director (tempo phases, crescendo) and each stage's set pieces
   game/Leaderboard.js     company leaderboard on the artifact's shared store
   game/CameraRig.js       2D ⇄ 3D camera blend, title orbit, shake
@@ -214,6 +215,7 @@ src/
   entities/Crystals.js    instanced radiation crystals
   world/City.js           city biome: skyline, road, buildings and cars, procedural lit windows
   world/Volcano.js        volcano biome: smoking volcanoes, lava, meteors, basalt pillars
+  world/Jungle.js         Thornwood: giant trees and bog pools on the track, canopy trees, shrubs and ferns around it
   world/Debris.js         instanced rubble from smashed obstacles
   world/Blasts.js         explosions: fireball and smoke, shockwave ring, scorch marks
   world/Terrain.js        GPU-displaced scrolling desert

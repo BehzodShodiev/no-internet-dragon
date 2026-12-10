@@ -212,7 +212,7 @@ const SPAWN_X = 120;
 const DESPAWN_X = -25;
 // Destroyed structures don't vanish: they leave the active list (nothing collides with them or answers
 // them any more) and sink into the ground with a slight tilt over WRECK_TIME seconds.
-const COLLAPSE = { building: true, tower: true };
+const COLLAPSE = { building: true, tower: true, tree: true }; // a tree topples away instead of sinking
 const WRECK_TIME = 0.9;
 export const PTERO_HEIGHTS = [0.95, 1.95, 3.2];
 // Stages where some helicopters are gunners, and the loop they start from (all from the first).
@@ -227,20 +227,21 @@ const FLYERS = ['ptero', 'heli', 'shell', 'missile'];
 export const isFlyer = (type) => FLYERS.includes(type);
 // What the smash does to each type: points when it breaks, 0 = too solid (jump it), 'reflect' = batted back.
 export const SMASH = {
-  cactusS: 10, cactusL: 10, ptero: 20, heli: 25, tank: 30, car: 20, tower: 40, fuel: 50, building: 50, pillar: 40, boulder: 15, jeep: 25,
-  rock: 0, hedgehog: 0, lava: 0, meteor: 0, artillery: 0, shell: 'reflect', missile: 'reflect',
+  cactusS: 10, cactusL: 10, ptero: 20, heli: 25, tank: 30, car: 20, tower: 40, fuel: 50, building: 50, pillar: 40, boulder: 15, jeep: 25, tree: 40,
+  rock: 0, hedgehog: 0, lava: 0, bog: 0, meteor: 0, artillery: 0, shell: 'reflect', missile: 'reflect',
   shock: 0, beam: 0, ram: 'parry', // the Dreadnought's attacks: a ram is smashed to parry it
 };
 // Too tall to jump: smash it or burn it.
-export const TALL = { tower: true, fuel: true, building: true, pillar: true, ram: true };
+export const TALL = { tower: true, fuel: true, building: true, pillar: true, tree: true, ram: true };
 // Can't be smashed, but nothing to clang off either: the smash just passes over.
-export const SILENT = { lava: true, meteor: true, artillery: true, shock: true, beam: true };
+export const SILENT = { lava: true, bog: true, meteor: true, artillery: true, shock: true, beam: true };
 // How each type must be answered. 'height': by the height it flies at (see respond()). The spawner,
 // the tips and the autopilot all read this, so a new type can't be added without saying how to beat it.
 export const RESPONSE = {
   cactusS: 'jump', cactusL: 'jump', rock: 'jump', hedgehog: 'jump', lava: 'jump', meteor: 'jump', artillery: 'jump', car: 'jump', tank: 'jump',
   boulder: 'jump', jeep: 'jump', // chargers: they come at you faster than the ground scrolls
   tower: 'smash', fuel: 'smash', building: 'smash', pillar: 'smash',
+  tree: 'smash', bog: 'jump', // Thornwood: giant trees, bog pools
   ptero: 'height', heli: 'height', shell: 'height', missile: 'height',
   shock: 'jump', beam: 'height', ram: 'smash', // boss attacks: a shockwave on the ground, a laser at head height, a ram
 };
@@ -258,6 +259,9 @@ const TABLES = {
   city: [['car', 30], ['building', 30], ['heli', 18], ['hedgehog', 14], ['tank', 12, 1]],
   siege: [['building', 22], ['tank', 20], ['heli', 18], ['car', 16], ['hedgehog', 12], ['fuel', 6], ['building', 8, 1], ['artillery', 8, 1]],
   ashlands: [['lava', 22], ['rock', 16], ['boulder', 10], ['meteor', 14], ['ptero', 18], ['pillar', 14], ['meteor', 10, 1], ['boulder', 6, 1]],
+  // Thornwood: no army, the jungle itself is in the way
+  jungle: [['bog', 20], ['tree', 16], ['rock', 14], ['boulder', 12], ['ptero', 20], ['bog', 8, 1], ['boulder', 6, 1]],
+  thicket: [['tree', 22], ['bog', 16], ['boulder', 14], ['ptero', 20], ['rock', 10], ['tree', 8, 1], ['ptero', 6, 1]],
   inferno: [['tank', 16], ['heli', 16], ['jeep', 8], ['lava', 14], ['meteor', 12], ['artillery', 8], ['tower', 10], ['fuel', 8], ['pillar', 10], ['rock', 8], ['hedgehog', 6], ['pillar', 6, 1]],
 };
 
@@ -304,11 +308,12 @@ export class Obstacles {
     this.wrecks = []; // collapsing structures (see COLLAPSE)
     this.pools = {
       cactusS: [], cactusL: [], rock: [], ptero: [], tank: [], heli: [], shell: [], missile: [],
-      tower: [], fuel: [], hedgehog: [], building: [], car: [], lava: [], meteor: [], artillery: [], pillar: [], boulder: [], jeep: [],
+      tower: [], fuel: [], hedgehog: [], building: [], car: [], lava: [], meteor: [], artillery: [], pillar: [], boulder: [], jeep: [], tree: [], bog: [],
       shock: [], beam: [], ram: [],
     };
     this.city = null; // set by the game: builds the city's buildings and cars
     this.volcano = null; // set by the game: builds lava pools, meteors and basalt pillars
+    this.jungle = null; // set by the game: builds Thornwood's trees and bogs
     this.levelTight = 0; // harder levels tighten gaps and arm more tanks
     this.onMeteor = null;
     this.time = 0;
@@ -612,6 +617,31 @@ export class Obstacles {
     o.fallT = -1;
     o.boxes.length = 0; // harmless until it lands
     o.width = 2.3;
+    o.vx = 0;
+    return o;
+  }
+
+  /** A bog pool: jump it (like lava, but dark water ringed with reeds). */
+  _spawnBog() {
+    const o = this._acquire('bog');
+    const m = this._model(o, () => this.jungle.makeBog());
+    const w = 2.2 + this.rand() * 1.6;
+    m.scale.set(w / 2, 1, 1.25);
+    o.boxes.length = 0;
+    o.boxes.push([-w / 2 + 0.35, 0, w / 2 - 0.35, 0.3]);
+    o.width = w;
+    o.vx = 0;
+    return o;
+  }
+
+  /** A giant tree: too tall to jump, smash it or burn it. */
+  _spawnTree() {
+    const o = this._acquire('tree');
+    const m = this._model(o, () => this.jungle.makeTree());
+    m.rotation.y = this.rand() * Math.PI * 2;
+    o.boxes.length = 0;
+    o.boxes.push([-0.9, 0, 0.9, 4.6]);
+    o.width = 1.9;
     o.vx = 0;
     return o;
   }
@@ -951,9 +981,17 @@ export class Obstacles {
       const k = Math.min(1, w.wreckT / WRECK_TIME);
       const e = k * k * (1.4 - 0.4 * k); // the fall speeds up
       w.group.position.x = w.x;
-      w.group.position.y = w.y - e * (w.wreckH + 0.4);
-      w.group.rotation.z = 0.22 * e * w.wreckDir;
-      w.group.rotation.x = 0.07 * e * w.wreckDir;
+      if (w.type === 'tree') {
+        // a tree topples off the track, away from the 2D camera, then sinks into the undergrowth
+        w.group.position.y = w.y - 1.6 * Math.max(0, w.wreckT - WRECK_TIME) / 0.7;
+        w.group.rotation.x = -1.4 * e;
+        w.group.rotation.z = 0.15 * e * w.wreckDir;
+        if (w.wreckT < WRECK_TIME + 0.7 && w.x >= DESPAWN_X) continue;
+      } else {
+        w.group.position.y = w.y - e * (w.wreckH + 0.4);
+        w.group.rotation.z = 0.22 * e * w.wreckDir;
+        w.group.rotation.x = 0.07 * e * w.wreckDir;
+      }
       if (k >= 1 || w.x < DESPAWN_X) {
         this._release(w);
         this.wrecks.splice(i, 1);
@@ -1058,6 +1096,8 @@ export class Obstacles {
     else if (type === 'meteor') o = this._spawnMeteor();
     else if (type === 'artillery') o = this._spawnArtillery();
     else if (type === 'pillar') o = this._spawnPillar();
+    else if (type === 'tree') o = this._spawnTree();
+    else if (type === 'bog') o = this._spawnBog();
     else if (type === 'boulder') o = this._spawnBoulder(speed);
     else if (type === 'jeep') o = this._spawnJeep(speed);
     else {

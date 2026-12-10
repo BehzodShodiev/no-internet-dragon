@@ -109,12 +109,12 @@ export class AudioEngine {
     g.setTargetAtTime(this.musicLevel, t + hold, 0.35);
   }
 
-  /** Reverb size and ambience per biome: open desert, a city canyon, a dark volcanic hall. */
+  /** Reverb size and ambience per biome: open desert, a city canyon, a dark volcanic hall, a damp forest. */
   setBiome(biome) {
     this.biome = biome;
     if (!this.ctx) return;
     const ctx = this.ctx, t = ctx.currentTime;
-    const spec = { desert: [1.2, 0.5, 0.06], city: [2.4, 0.35, 0.16], volcano: [2.8, 0.9, 0.13] }[biome] || [1.5, 0.5, 0.1];
+    const spec = { desert: [1.2, 0.5, 0.06], city: [2.4, 0.35, 0.16], volcano: [2.8, 0.9, 0.13], jungle: [1.9, 0.7, 0.11] }[biome] || [1.5, 0.5, 0.1];
     const [secs, dark, send] = spec;
     const n = Math.floor(ctx.sampleRate * secs);
     const buf = ctx.createBuffer(2, n, ctx.sampleRate);
@@ -130,7 +130,7 @@ export class AudioEngine {
     this.reverb.buffer = buf;
     this.sfxSend.gain.setTargetAtTime(send, t, 0.3);
     this.musicSend.gain.setTargetAtTime(send * 1.6, t, 0.3);
-    const want = { wind: biome === 'desert' ? 1 : biome === 'volcano' ? 0.35 : 0.2, city: biome === 'city' ? 1 : 0, lava: biome === 'volcano' ? 1 : 0 };
+    const want = { wind: biome === 'desert' ? 1 : biome === 'volcano' || biome === 'jungle' ? 0.35 : 0.2, city: biome === 'city' ? 1 : 0, lava: biome === 'volcano' ? 1 : 0 };
     for (const k in this.ambGains) this.ambGains[k].gain.setTargetAtTime(want[k] * (k === 'wind' ? 1 : 0.5), t, 1.2);
   }
 

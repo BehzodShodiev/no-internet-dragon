@@ -11,6 +11,9 @@ export const STAGE = {
   ashlands: { key: 'ashlands', title: 'ASHLANDS', length: [360, 300] },
   inferno: { key: 'inferno', title: 'INFERNO FORTRESS', length: [420, 360] },
   volcanoBoss: { key: 'boss', title: 'INFERNO GUNSHIP', boss: true },
+  jungle: { key: 'jungle', title: 'JUNGLE RUN', length: [330, 270] },
+  thicket: { key: 'thicket', title: 'DEEP THICKET', length: [420, 360] },
+  jungleBoss: { key: 'boss', title: 'GUNSHIP OVER THE CANOPY', boss: true },
 };
 
 /**
@@ -21,6 +24,8 @@ export const STAGE = {
  * rageCrystals: crystals to fill Kaiju Rage. Harder levels make you earn both.
  * bossMove: the gunship's phase-2 move at half health ('volleys' | 'strafe' | 'mines', see Boss.js).
  * bosses: the bosses that take turns at the boss stage (default: the gunship).
+ * since: the day number (UTC days since 1970) a level joins the Daily rotation, so the day it ships
+ * doesn't change a challenge people are already playing.
  */
 export const LEVELS = [
   {
@@ -40,6 +45,12 @@ export const LEVELS = [
     breath: 0.72, bossCharge: 0.6, rageCrystals: 70, bossMove: 'mines', bosses: ['gunship', 'stormwing'],
     stages: [STAGE.ashlands, STAGE.inferno, STAGE.volcanoBoss],
     blurb: 'Lava pools, falling meteors, basalt pillars and the Inferno Gunship. Fast.',
+  },
+  {
+    id: 4, name: 'THORNWOOD', short: 'Jungle', stars: 2, field: 'l4', biome: 'jungle', pace: 1.18, tight: 1, time: 0.09,
+    breath: 0.8, bossCharge: 0.65, rageCrystals: 60, bossMove: 'strafe', since: 20799,
+    stages: [STAGE.jungle, STAGE.thicket, STAGE.jungleBoss],
+    blurb: 'An old jungle in the morning mist: giant trees to fell, bog pools to clear and pterodactyls under the canopy.',
   },
 ];
 

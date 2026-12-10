@@ -28,7 +28,7 @@ export class Input {
         const map = {
           KeyF: 'breath', KeyX: 'breath', ShiftLeft: 'breath', ShiftRight: 'breath',
           ArrowRight: 'smash', KeyD: 'smash', KeyE: 'smash', ArrowLeft: 'prev', KeyA: 'prev',
-          Digit1: 'level1', Digit2: 'level2', Digit3: 'level3', Numpad1: 'level1', Numpad2: 'level2', Numpad3: 'level3',
+          Digit1: 'level1', Digit2: 'level2', Digit3: 'level3', Digit4: 'level4', Numpad1: 'level1', Numpad2: 'level2', Numpad3: 'level3', Numpad4: 'level4',
           KeyV: 'view', KeyC: 'view', KeyP: 'pause', Escape: 'pause', KeyM: 'mute', Enter: 'start', KeyQ: 'quality',
           KeyL: 'board', KeyK: 'skin', KeyB: 'monsters', KeyR: 'rage', KeyG: 'rage', KeyN: 'music',
         };
