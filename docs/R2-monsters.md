@@ -1,16 +1,16 @@
 # R2: designed monsters and attacks of their own
 
-Handoff for continuing on another laptop (no chat history needed). Branch `monsters-v2`.
+Plan and notes for R2. Built on branch `monsters-v2`; now merged into `game-100x`.
 
-## Status (11.12.2026, 16:40)
+## Status (11.12.2026, home laptop): done
 
-- **Done and pushed:** the Dune Golem and Geode are redesigned in cubes, and five monsters have new attacks.
-  Commit `df4c8b5` on `monsters-v2`, which sits on `9513b6b` (L5, Frostfall's creatures). That is the code
-  of the live artifact v51 (version `1796985039-3a47`), so a build from this branch has everything that is live.
-- **Not yet published.** The work laptop was too slow to finish the tests, because a second session was
-  running its own matrix there. The owner moved the remaining tests to his home laptop.
-- **Next:** run the remaining tests (below), publish, record the artifact version in `docs/ROADMAP.md`
-  (row R2), then merge `monsters-v2` into `game-100x` and push.
+- **Merged and published.** `monsters-v2` was merged into `game-100x` after L6 (the Aurora Serpent) was
+  committed, with no conflicts, and the merge was tested as a whole (results in the L6 and R2 rows of
+  `docs/ROADMAP.md`). Both went live together as artifact v52 (version `1797004260-6bee`).
+- The `dragon-monsters` worktree was on the work laptop; remove it there if it still exists (unlink the
+  node_modules junction with `cmd /c rmdir` first).
+- The sections below are the hand-off as it was written before the merge: kept for the design notes, the
+  test commands and the tools.
 
 ## What the owner asked (11.12.2026)
 
