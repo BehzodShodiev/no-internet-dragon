@@ -103,17 +103,17 @@ export const MONSTERS = [
   },
   {
     // since: the day (dayId) it joins the Daily Challenge's rotation, so no day's featured monster changes under it
-    id: 'ramhead', name: 'Ramhead', variant: 'ramhead', voice: 0.82, sound: { roar: 'growl', breath: 'gravity' },
+    id: 'ramhead', name: 'Ramhead', variant: 'ramhead', model: 'beast', voice: 0.82, sound: { roar: 'growl', breath: 'gravity' },
     attackName: 'QUAKE ROAR', trait: 'bash', since: 20798,
-    note: 'A stocky brute with a dome of solid bone for a skull and two curling horns. SKULL BASH: its headbutt breaks rocks and steel barriers too, reaches farther and recovers faster. That reach is an edge: score ×0.95.',
+    note: 'A four-legged charger, built like a boulder, with a dome of bone on its skull and two great curling horns. SKULL BASH: its headbutt breaks rocks and steel barriers too, reaches farther and recovers faster. That reach is an edge: score ×0.95.',
     goal: { stat: 'smashes', need: 300, text: 'Smash 300 things in total' },
     skins: looks({
-      id: 'ramhead', name: 'Slate', note: 'Slate hide, a dome of bone, an amber roar', swatch: 0x5b564e,
+      id: 'ramhead', name: 'Slate', note: 'Slate hide, great curling horns, an amber roar', swatch: 0x5b564e,
       skin: [1, 1, 1], plate: [1, 1, 1], glow: 0xffb347, eye: 0xffc21a, crack: 0x000000, metal: 0, rough: 0.95,
       beam: [[1.6, 1.0, 0.3], [3.3, 2.7, 1.4]], spark: [3.0, 2.0, 0.6], hitX: 1, score: 0.95,
     }, [
       {
-        id: 'ram-basalt', name: 'Basalt', note: 'Black basalt hide with red-hot seams, a red roar', swatch: 0x24201e, earn: mastery('m_ramhead', 1500, 'Ramhead'),
+        id: 'ram-basalt', name: 'Basalt', note: 'Black basalt hide, red-hot knobs, a red roar', swatch: 0x24201e, earn: mastery('m_ramhead', 1500, 'Ramhead'),
         skin: [0.5, 0.45, 0.45], glow: 0xff5a1a, eye: 0xffe14a, crack: 0xff4a10, crackGain: 1.4, rough: 0.85,
         beam: [[1.9, 0.35, 0.06], [3.4, 1.8, 0.5]], spark: [3.2, 1.0, 0.2],
       },

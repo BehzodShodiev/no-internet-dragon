@@ -17,6 +17,7 @@ import { Gunship } from '../entities/Boss.js';
 import { Dreadnought } from '../entities/Dreadnought.js';
 import { StormBoss } from '../entities/StormBoss.js';
 import { Ironhorn } from '../entities/Ironhorn.js';
+import { Beast } from '../entities/Beast.js';
 import { SCRIPT, PROMPTS, COACH_SLOW, COACH_WAIT, ANSWERS, wantsBootcamp } from './Bootcamp.js';
 import { ACHIEVEMENTS, checkTrophies, grant, closestTrophy, trophyProgress } from './Achievements.js';
 import { dailyFor, dayId } from './Daily.js';
@@ -463,7 +464,7 @@ export class Game {
 
   /** Builds a monster's model (hidden) and keeps it for later picks. */
   _buildMonster(m) {
-    const d = (this.dragons[m.id] = m.model === 'moth' ? new Moth(this.modelDetail || 'std') : m.model === 'stormwing' ? new StormWing(this.modelDetail || 'std') : new Dragon(this.tex.scales, m.variant, this.modelDetail || 'std'));
+    const d = (this.dragons[m.id] = m.model === 'moth' ? new Moth(this.modelDetail || 'std') : m.model === 'stormwing' ? new StormWing(this.modelDetail || 'std') : m.model === 'beast' ? new Beast(this.tex.scales, m.variant, this.modelDetail || 'std') : new Dragon(this.tex.scales, m.variant, this.modelDetail || 'std'));
     d.onFootstep = (leg, fx) => this._footstep(leg, fx);
     d.onWingbeat = (k) => this._wingbeat(k);
     d.group.visible = false;
