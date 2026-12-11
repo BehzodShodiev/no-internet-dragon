@@ -131,7 +131,9 @@ export class AuroraSerpent extends BossBase {
   }
 
   _start(cycle, home) {
-    this.hp = this.maxHp = 6 + cycle;
+    // fewer hit points than the Dreadnought and Ironhorn: it has no parry move, only breath and batted-back bolts hurt it
+    // (at 6 + cycle its fights ran 35 s against their 21-25 s)
+    this.hp = this.maxHp = 4 + cycle;
     this.cool = 1.0;
     this.count = 0;
     this.last = null;
