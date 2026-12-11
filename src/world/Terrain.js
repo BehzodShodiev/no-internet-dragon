@@ -16,7 +16,7 @@ const smooth = (a, b, x) => {
 };
 
 // three's tangent-space normal map chunk, with the sand ripples flattened on city ground
-const NORMAL_MAPS = THREE.ShaderChunk.normal_fragment_maps.replace('mapN.xy *= normalScale;', 'mapN.xy *= normalScale * (1.0 - 0.85 * uCity) * (1.0 - 0.75 * uJungle);');
+const NORMAL_MAPS = THREE.ShaderChunk.normal_fragment_maps.replace('mapN.xy *= normalScale;', 'mapN.xy *= normalScale * (1.0 - 0.85 * uCity) * (1.0 - 0.75 * uJungle) * (1.0 - 0.6 * uSnow);');
 if (NORMAL_MAPS === THREE.ShaderChunk.normal_fragment_maps) console.warn('Terrain: normal map chunk changed; city ground keeps sand ripples');
 
 export class Terrain {
@@ -31,6 +31,7 @@ export class Terrain {
       uAsh: { value: 0 }, // 0 = desert sand, 1 = volcanic ash
       uLava: { value: 0 }, // glowing lava veins off the track
       uCity: { value: 0 }, // 0 = dunes, 1 = Night City: flat ground painted as streets, sidewalks and plazas
+      uSnow: { value: 0 }, // Frostfall: snow with blue shadows and glints, a packed trail down the track
       uJungle: { value: 0 }, // Thornwood: moss and leaf litter, with a trail of packed earth down the track
       uNight: { value: 0 }, // street-lamp pools on the sidewalk after dark
       uLampScroll: { value: 0 }, // scroll % 4004, the same phase City's lamps use
@@ -204,6 +205,7 @@ export class Terrain {
         uniform float uLava;
         uniform float uCity;
         uniform float uJungle;
+        uniform float uSnow;
         uniform float uNight;
         uniform float uLampScroll;
         uniform float uTime;
@@ -267,6 +269,17 @@ export class Terrain {
             float path = 1.0 - smoothstep(2.2, 3.8, abs(vTW.z) + edge);
             vec3 dirt = vec3(0.3, 0.22, 0.13) * (0.72 + 0.45 * n3) * (0.85 + 0.3 * lum);
             diffuseColor.rgb = mix(diffuseColor.rgb, mix(moss, dirt, path), uJungle);
+          }
+          // Frostfall: snow, bluer in the hollows, wind-carved drifts, a trail of packed grey-blue snow
+          if (uSnow > 0.001) {
+            vec2 sp = vec2(vTW.x + uScroll, vTW.z);
+            float s1 = tNoise(sp * 0.3), s2 = tNoise(sp * 2.1 + 4.0);
+            vec3 snowC = mix(vec3(0.66, 0.74, 0.88), vec3(0.93, 0.95, 0.99), smoothstep(0.1, 0.8, lum * 1.4 + 0.25 * s1 + 0.15 * crest));
+            snowC *= 0.94 + 0.08 * s2;
+            float sedge = (tNoise(sp * vec2(0.3, 0.0) + 11.0) - 0.5) * 1.0;
+            float spath = 1.0 - smoothstep(2.2, 3.6, abs(vTW.z) + sedge);
+            vec3 packedC = vec3(0.6, 0.66, 0.76) * (0.9 + 0.15 * s2);
+            diffuseColor.rgb = mix(diffuseColor.rgb, mix(snowC, packedC, spath), uSnow);
           }
           // Night City: kerb and sidewalk slabs along the road, then city blocks (pale tiled plazas or dark
           // lots); a cross street every 64 m (City keeps its buildings out of them) with a zebra crossing

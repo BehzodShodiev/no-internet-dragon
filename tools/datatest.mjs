@@ -76,7 +76,14 @@ await s.evaluate('window.__game.board._writing');
 r = await row();
 const w4 = await writes();
 check('l4 writes only its field', w4.length === 1 && w4[0].op === 'update' && w4[0].body.l4 === 4444 && !['best', 'l2', 'l3', 'daily', 'progress'].some((k) => k in w4[0].body), JSON.stringify(w4));
-check('l4 post keeps the other fields', r && r.best === 500 && r.l3 === 900 && r.l4 === 4444 && r.progress?.stats?.crystals === 42, JSON.stringify(r));
+// Frostfall's board the same way
+await s.evaluate('window.__mockWrites.length = 0');
+await submit('l5', 5555);
+await s.evaluate('window.__game.board._writing');
+const w5 = await writes();
+check('l5 writes only its field', w5.length === 1 && w5[0].op === 'update' && w5[0].body.l5 === 5555 && !['best', 'l2', 'l3', 'l4', 'daily', 'progress'].some((k) => k in w5[0].body), JSON.stringify(w5));
+r = await row();
+check('l4 post keeps the other fields', r && r.best === 500 && r.l3 === 900 && r.l4 === 4444 && r.l5 === 5555 && r.progress?.stats?.crystals === 42, JSON.stringify(r));
 const mb = await s.evaluate("window.__game.board.myBest('daily')");
 check('daily best reads back', mb === 1500, String(mb));
 

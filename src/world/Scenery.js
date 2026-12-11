@@ -6,6 +6,7 @@ import { buildCactus, buildRock } from '../entities/Obstacles.js';
 import { TERRAIN_PERIOD } from './Terrain.js';
 import { buildSkeleton, buildRuins, buildOasis } from './Landmarks.js';
 import { buildCanopyTree, buildFern, buildShrub } from './Jungle.js';
+import { buildPine, buildPeak } from './Frost.js';
 
 const smooth = (a, b, x) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -128,7 +129,7 @@ export class Scenery {
     // --- far layer: mesas and buttes
     mesas.forEach((g, i) => {
       this._layer({
-        geometry: g, material: mesaMat, L: P * 2, x0: -260, count: 3, rand,
+        kind: 'mesa', geometry: g, material: mesaMat, L: P * 2, x0: -260, count: 3, rand,
         zRanges: i % 2 ? [[-420, -260]] : [[-400, -250], [230, 320]], scale: [0.75, 1.25], shadow: false, sink: 4, yaw: true,
       });
     });
@@ -176,6 +177,26 @@ export class Scenery {
       this._layer({
         kind: 'jungle', geometry: g, material: this.jungleMat, L: P * 2, x0: -260, count: 30, rand: jr,
         zRanges: [[-320, -130]], scale: [1.3, 2.1], shadow: false, sink: 1, yaw: true,
+      });
+    }
+
+    // --- Frostfall only: snowy pines beside the pass and on the slopes, snow peaks on the horizon
+    const fr = mulberry32(5150);
+    this.frostMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0 });
+    for (const [i, g] of [buildPine(810, 6, 7), buildPine(811, 8, 7), buildPine(812, 5, 7)].entries()) {
+      this._layer({
+        kind: 'frost', geometry: g, material: this.frostMat, L: P, x0: -100, count: 26 - i * 4, rand: fr,
+        zRanges: [[-140, -16], [18, 150]], scale: [0.7, 1.5], shadow: true, sink: 0.2, yaw: true,
+      });
+      this._layer({
+        kind: 'frost', geometry: g, material: this.frostMat, L: P * 2, x0: -260, count: 30, rand: fr,
+        zRanges: [[-280, -140]], scale: [1.2, 2.2], shadow: false, sink: 0.5, yaw: true,
+      });
+    }
+    for (const [i, g] of [buildPeak(901, 60, 95), buildPeak(902, 80, 70), buildPeak(903, 45, 110)].entries()) {
+      this._layer({
+        kind: 'frost', geometry: g, material: this.frostMat, L: P * 2, x0: -300, count: 2, rand: fr,
+        zRanges: i % 2 ? [[-520, -380]] : [[-480, -340]], scale: [0.8, 1.25], shadow: false, sink: 6, yaw: true,
       });
     }
   }
@@ -231,12 +252,12 @@ export class Scenery {
       const k = m.userData.kind;
       // the city stands on flat paved ground: no desert props (and none floating on dunes that are gone)
       m.userData.hidden = name === 'city' || ((k === 'cactus' || k === 'oasis') && name !== 'desert') || (k === 'bush' && name === 'volcano') ||
-        (k === 'jungle' && name !== 'jungle');
+        (k === 'jungle' && name !== 'jungle') || (k === 'frost' && name !== 'frost') || ((k === 'bush' || k === 'oasis' || k === 'mesa') && name === 'frost');
     }
-    const jungle = name === 'jungle'; // moss on the rocks, forested table mountains, overgrown bones and ruins
-    this.rockMat.color.set(name === 'volcano' ? 0x8a6c62 : jungle ? 0x8a9a72 : 0xffffff);
-    this.mesaMat.color.set(name === 'volcano' ? 0x5a3028 : jungle ? 0x4c6a3c : 0xffffff);
-    this.landmarkMat.color.set(name === 'volcano' ? 0x5c4a40 : jungle ? 0x8c9a78 : 0xffffff); // scorched bone and stone
+    const jungle = name === 'jungle', frost = name === 'frost'; // moss in the jungle; frost and snow in Frostfall
+    this.rockMat.color.set(name === 'volcano' ? 0x8a6c62 : jungle ? 0x8a9a72 : frost ? 0xc8d2e4 : 0xffffff);
+    this.mesaMat.color.set(name === 'volcano' ? 0x5a3028 : jungle ? 0x4c6a3c : frost ? 0xb8c4d8 : 0xffffff);
+    this.landmarkMat.color.set(name === 'volcano' ? 0x5c4a40 : jungle ? 0x8c9a78 : frost ? 0xc4d0e4 : 0xffffff); // scorched bone and stone
     this.bushMat.color.set(jungle ? 0x7aaa4c : 0xffffff);
   }
 

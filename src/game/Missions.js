@@ -8,7 +8,7 @@
 // Templates: { id, tier, text, event, need, scope, kind, types, level, monster, mode }
 //   event: what the game reports (Game._event); scope 'run' counts within one run, 'life' across runs;
 //   kind 'sum' adds the events up, 'max' needs one value to reach need (a ×4 combo, a score);
-//   types: obstacle or boss types that count; level: 1 Desert, 2 City, 3 Volcano, 4 Thornwood; monster: played as that monster
+//   types: obstacle or boss types that count; level: 1 Desert, 2 City, 3 Volcano, 4 Thornwood, 5 Frostfall; monster: played as that monster
 //   (offered only once it is unlocked); mode: 'rush' (Boss Rush). Ids are stored, so they never change.
 // No mission may reward dying, quitting or anything unfair.
 import { kaijuLevel } from './Progress.js';
@@ -30,6 +30,7 @@ export const MISSIONS = [
   run('cactus6', 1, 'Smash 6 cacti in one run', 'smash', 6, { types: ['cactusS', 'cactusL'] }),
   run('car4', 1, 'Smash 4 cars in one run', 'smash', 4, { types: ['car'] }),
   run('tree3', 1, 'Smash 3 giant trees in one run', 'smash', 3, { types: ['tree'] }),
+  run('pine3', 1, 'Smash 3 frozen pines in one run', 'smash', 3, { types: ['pine'] }),
   run('pod3', 1, 'Smash 3 hanging seed pods in one run', 'smash', 3, { types: ['vinepod'] }),
   run('burn6', 1, 'Burn 6 things with your breath in one run', 'burn', 6),
   run('breath3', 1, 'Use your breath 3 times in one run', 'breath', 3),
@@ -56,6 +57,7 @@ export const MISSIONS = [
   run('close8', 2, 'Make 8 close calls in one run', 'close', 8),
   best('score5k', 2, 'Score 5,000 in one run', 'score', 5000),
   best('volcano4k', 2, 'Score 4,000 in one Volcano run', 'score', 4000, { level: 3 }),
+  best('frost4k', 2, 'Score 4,000 in one Frostfall run', 'score', 4000, { level: 5 }),
   best('jungle4k', 2, 'Score 4,000 in one Thornwood run', 'score', 4000, { level: 4 }),
   run('rage1', 2, 'Unleash Kaiju Rage', 'rage', 1),
   run('crystal100', 2, 'Collect 100 crystals in one run', 'crystal', 100),

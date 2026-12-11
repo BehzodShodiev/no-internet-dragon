@@ -118,6 +118,8 @@ export class Environment {
     u.uCity = { value: 0 };
     u.uJung = { value: 0 }; // Thornwood: a humid, misty horizon
     u.uMist = { value: new THREE.Color(0.6, 0.68, 0.58) };
+    u.uSnow = { value: 0 }; // Frostfall: the northern lights over the pass
+    u.uATime = { value: 0 };
     // procedural clouds (lit by the sun, scrolling with the run), the Milky Way, shooting stars
     u.uSkyGain = { value: 1 }; // the visible sky's brightness (mirrored in the fog colour)
     u.uNoise = { value: noiseTex };
@@ -130,12 +132,12 @@ export class Environment {
     u.uStreak = { value: 0 };
     this.streak = { t: 8, life: 0, a: new THREE.Vector3(), b: new THREE.Vector3() };
     // biome blend: 0..1 weights for the volcano's ember sky and the city's light pollution
-    this.biome = { volc: 0, city: 0, jung: 0, tVolc: 0, tCity: 0, tJung: 0 };
+    this.biome = { volc: 0, city: 0, jung: 0, snow: 0, tVolc: 0, tCity: 0, tJung: 0, tSnow: 0 };
     // Three's Preetham sky turns muddy black around sunset. Blend in a twilight sky instead:
     // blue hour with a sunset glow on the sun's side, deepening into navy night (mirrored by twilightSky()).
     this.sky.material.fragmentShader = this.sky.material.fragmentShader
       .replace('uniform float mieDirectionalG;', `uniform float mieDirectionalG;
-        uniform float uNight; uniform float uDeep; uniform float uGlow; uniform float uVolc; uniform float uCity; uniform float uJung; uniform vec3 uMist;
+        uniform float uNight; uniform float uDeep; uniform float uGlow; uniform float uVolc; uniform float uCity; uniform float uJung; uniform vec3 uMist; uniform float uSnow; uniform float uATime;
         uniform sampler2D uNoise; uniform float uSkyGain; uniform vec2 uCloudOff; uniform float uCloudCover; uniform vec3 uCloudLit; uniform vec3 uCloudShade;
         uniform vec3 uStreakA; uniform vec3 uStreakB; uniform float uStreak;
         // fbm from the baked noise texture (one lattice cell = a quarter of it): 5 octaves in R, 3 in G
@@ -159,6 +161,17 @@ export class Environment {
         retColor = mix(retColor, volc, uVolc);
         // jungle: morning mist rising off the canopy, thickest at the horizon
         retColor = mix(retColor, uMist, uJung * (0.2 + 0.6 * pow(1.0 - up, 5.0)));
+        // the northern lights (Frostfall): curtains of green rising into violet, rippling slowly across the sky
+        if (uSnow > 0.001) {
+          float ah = up;
+          vec2 ad = normalize(direction.xz + 1e-5);
+          float ang = atan(ad.y, ad.x);
+          float wave = sin(ang * 3.0 + uATime * 0.07 + sin(ang * 7.0 - uATime * 0.13) * 0.6);
+          float band = exp(-pow((ah - 0.32 - 0.08 * wave) / 0.11, 2.0));
+          float rays = 0.55 + 0.45 * sin(ang * 46.0 + uATime * 0.4 + sin(ang * 13.0) * 2.0);
+          vec3 aur = mix(vec3(0.1, 0.95, 0.55), vec3(0.6, 0.25, 0.95), smoothstep(0.3, 0.55, ah));
+          retColor += aur * band * rays * uSnow * uNight * 0.45;
+        }
         // city: light pollution glowing up from the horizon after dark
         retColor += vec3(0.3, 0.17, 0.08) * pow(1.0 - up, 7.0) * uCity * uNight;
         // the Milky Way: a soft, mottled band across the night sky (washed out by city lights).
@@ -373,13 +386,14 @@ export class Environment {
     this.sunDir.set(Math.cos(az) * Math.cos(e), Math.sin(e), Math.sin(az) * Math.cos(e) * 0.85).normalize();
   }
 
-  /** 'desert' | 'city' | 'volcano' | 'jungle'. The look eases over in about a second; instant skips the ease. */
+  /** 'desert' | 'city' | 'volcano' | 'jungle' | 'frost'. The look eases over in about a second; instant skips the ease. */
   setBiome(name, instant = false) {
     const b = this.biome;
     b.tVolc = name === 'volcano' ? 1 : 0;
     b.tCity = name === 'city' ? 1 : 0;
     b.tJung = name === 'jungle' ? 1 : 0;
-    if (instant) { b.volc = b.tVolc; b.city = b.tCity; b.jung = b.tJung; }
+    b.tSnow = name === 'frost' ? 1 : 0;
+    if (instant) { b.volc = b.tVolc; b.city = b.tCity; b.jung = b.tJung; b.snow = b.tSnow; }
     this.envTimer = 0;
     this.lastEnvSun.set(0, -1, 0); // force the image-based lighting to re-bake
   }
@@ -393,7 +407,8 @@ export class Environment {
     b.volc += (b.tVolc - b.volc) * k;
     b.city += (b.tCity - b.city) * k;
     b.jung += (b.tJung - b.jung) * k;
-    const volc = b.volc, city = b.city, jung = b.jung;
+    b.snow += (b.tSnow - b.snow) * k;
+    const volc = b.volc, city = b.city, jung = b.jung, snow = b.snow;
     {
       const hi = smooth(15, 50, this.sunElev);
       const p = this.params, su = this.sky.material.uniforms;
@@ -406,6 +421,8 @@ export class Environment {
     u.uVolc.value = volc;
     u.uCity.value = city;
     u.uJung.value = jung;
+    u.uSnow.value = snow;
+    u.uATime.value = time;
 
     // Everything below is driven by the sun's elevation (degrees) so dusk and dawn are one continuous
     // sequence: golden hour -> sunset glow -> blue hour -> moonlit night, with no dark gap.
@@ -478,6 +495,14 @@ export class Environment {
       this.light.intensity *= 1 - 0.18 * jung;
       u.uMist.value.setRGB(0.6, 0.68, 0.58).multiplyScalar(0.25 + 0.75 * day).lerp(this._tmpC2.setRGB(0.05, 0.07, 0.08), night);
     }
+    // snow: a cold sky light, bright bounce off the snow (so the pass stays readable at dusk), a pink low sun
+    if (snow > 0.001) {
+      this.hemi.color.lerp(this._tmpC2.setRGB(0.62, 0.74, 1.0), 0.6 * snow);
+      this.hemi.groundColor.lerp(this._tmpC2.setRGB(0.55, 0.62, 0.78), 0.7 * snow);
+      this.hemi.intensity = THREE.MathUtils.lerp(this.hemi.intensity, Math.max(this.hemi.intensity, 1.05), snow);
+      this.exposure = THREE.MathUtils.lerp(this.exposure, Math.max(this.exposure, 0.72), snow);
+      this.light.color.lerp(this._tmpC2.setRGB(1.0, 0.7, 0.75), 0.4 * snow);
+    }
 
     // fog matches the horizon in the camera's viewing direction (same blend as the sky shader)
     camera.getWorldDirection(this._tmpV);
@@ -490,6 +515,7 @@ export class Environment {
     fogC.lerp(this._tmpC2.setRGB(0.17, 0.12, 0.12), 0.45 * cityNight);
     fogC.lerp(this._tmpC2.setRGB(0.3, 0.11, 0.05), volc);
     fogC.lerp(u.uMist.value, 0.75 * jung);
+    fogC.lerp(this._tmpC2.setRGB(0.36, 0.42, 0.58).multiplyScalar(0.4 + 0.6 * (1 - u.uNight.value)), 0.6 * snow);
     // a sandstorm: the haze turns to blowing sand (dimmer by night)
     if (this.storm > 0) fogC.lerp(this._tmpC2.setRGB(0.74, 0.58, 0.4).multiplyScalar(0.3 + 0.7 * (1 - u.uNight.value)), 0.85 * this.storm);
     this.scene.fog.color.copy(fogC);
@@ -500,9 +526,9 @@ export class Environment {
     this.noonK = noon;
     // height fog and sun glow in the haze (gfx/fog.js): mist lies low (lowest in the jungle), and looking toward
     // the sun the haze takes on its light. Weighted by the biome blend so a world change eases over.
-    const des = Math.max(0, 1 - volc - city - jung);
-    FOG.height[0] = 0.03 * des + 0.015 * city + 0.022 * volc + 0.055 * jung;
-    FOG.height[1] = 1.5 * des + 2 * city + 2 * volc + 0.6 * jung;
+    const des = Math.max(0, 1 - volc - city - jung - snow);
+    FOG.height[0] = 0.03 * des + 0.015 * city + 0.022 * volc + 0.055 * jung + 0.035 * snow;
+    FOG.height[1] = 1.5 * des + 2 * city + 2 * volc + 0.6 * jung + 1 * snow;
     const glow = useMoon ? 0 : 0.55 * day * (1 - 0.6 * this.storm) * (1 - 0.5 * city) * (1 + 0.6 * jung);
     FOG.sun[0] = this.light.color.r * glow; FOG.sun[1] = this.light.color.g * glow; FOG.sun[2] = this.light.color.b * glow;
     FOG.sunDir[0] = this.sunDir.x; FOG.sunDir[1] = this.sunDir.y; FOG.sunDir[2] = this.sunDir.z;
@@ -533,7 +559,7 @@ export class Environment {
     // sky clouds: lit colour from the same tint, shade a darker, cooler version; cover by biome
     u.uCloudLit.value.copy(ct);
     u.uCloudShade.value.copy(ct).multiplyScalar(0.62).lerp(C_CLOUD_NIGHT, 0.25);
-    u.uCloudCover.value = 0.42 - 0.05 * smooth(15, 50, elev) + 0.08 * city + 0.18 * volc + 0.1 * jung;
+    u.uCloudCover.value = 0.42 - 0.05 * smooth(15, 50, elev) + 0.08 * city + 0.18 * volc + 0.1 * jung - 0.12 * snow;
     // a shooting star now and then, after dark
     const sk = this.streak;
     sk.t -= dt;
@@ -580,7 +606,8 @@ export class Environment {
     void night;
     this.envGround.material.color.setRGB(0.35, 0.26, 0.17).multiplyScalar(Math.max(0.03, smooth(-4, 20, this.sunElev)))
       .lerp(this._tmpC2.setRGB(0.22, 0.07, 0.03), this.biome.tVolc)
-      .lerp(this._tmpC2.setRGB(0.12, 0.2, 0.08), this.biome.tJung);
+      .lerp(this._tmpC2.setRGB(0.12, 0.2, 0.08), this.biome.tJung)
+      .lerp(this._tmpC2.setRGB(0.5, 0.56, 0.68), this.biome.tSnow);
     this.cubeCam.update(this.renderer, this.envScene);
     if (!this.envRT) this.envRT = this.pmrem.fromCubemap(this.cubeRT.texture);
     else this.pmrem.fromCubemap(this.cubeRT.texture, this.envRT);

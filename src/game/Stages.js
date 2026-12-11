@@ -14,6 +14,9 @@ export const STAGE = {
   jungle: { key: 'jungle', title: 'JUNGLE RUN', length: [330, 270] },
   thicket: { key: 'thicket', title: 'DEEP THICKET', length: [420, 360] },
   jungleBoss: { key: 'boss', title: 'CANOPY SHOWDOWN', boss: true },
+  snowfield: { key: 'snowfield', title: 'FROZEN PASS', length: [330, 270] },
+  glacier: { key: 'glacier', title: 'GLACIER RIDGE', length: [420, 360] },
+  frostBoss: { key: 'boss', title: 'SUMMIT SHOWDOWN', boss: true },
 };
 
 /**
@@ -51,6 +54,12 @@ export const LEVELS = [
     breath: 0.8, bossCharge: 0.65, rageCrystals: 60, bossMove: 'strafe', since: 20799, bosses: ['ironhorn', 'gunship'],
     stages: [STAGE.jungle, STAGE.thicket, STAGE.jungleBoss],
     blurb: 'An old jungle in the morning mist: giant trees, bogs, thorn pods, dragonflies and the Ironhorn.',
+  },
+  {
+    id: 5, name: 'FROSTFALL', short: 'Frost', stars: 3, field: 'l5', biome: 'frost', pace: 1.22, tight: 2, time: 0.585,
+    breath: 0.75, bossCharge: 0.62, rageCrystals: 65, bossMove: 'mines', since: 20801,
+    stages: [STAGE.snowfield, STAGE.glacier, STAGE.frostBoss],
+    blurb: 'A mountain pass in the snow at dusk, under the northern lights: ice spikes, crevasses and frozen pines.',
   },
 ];
 

@@ -688,7 +688,7 @@ export class HUD {
   setLevel(index, bests) {
     this.levelButtons.forEach((b, i) => {
       b.setAttribute('aria-checked', String(i === index));
-      b.querySelector('.best').textContent = bests[i] ? `BEST ${pad(bests[i])}` : 'NOT PLAYED';
+      b.querySelector('.best').textContent = bests[i] ? `HI ${pad(bests[i])}` : 'NEW'; // short: five cards share a row
     });
     this.overLevelButtons.forEach((b, i) => b.setAttribute('aria-pressed', String(i === index)));
     $('lvl-blurb').textContent = this.levels[index].blurb;
