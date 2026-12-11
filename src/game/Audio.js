@@ -441,6 +441,216 @@ export class AudioEngine {
   }
 
   /** The Rex's Tooth Quake: a deep ground rumble under a run of bony cracks as the teeth punch up. */
+  /** The Dune Golem's sand tornado: fists slam the ground, then a wind that rises to a howl, a whistle in it, grit. */
+  _tornado(duration) {
+    const ctx = this.ctx, t = ctx.currentTime, end = t + duration + 0.7;
+    // the slam
+    const o = this._tone('sine', 75, t, 0.004, 0.5, 0.35);
+    o.frequency.exponentialRampToValueAtTime(32, t + 0.3);
+    // the wind: a band of noise sweeping up as the funnel spins up, easing as it blows itself out
+    const n = this._noiseSrc();
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.Q.value = 1.1;
+    bp.frequency.setValueAtTime(260, t);
+    bp.frequency.exponentialRampToValueAtTime(900, t + 0.35);
+    bp.frequency.exponentialRampToValueAtTime(520, end);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.5, t + 0.2);
+    g.gain.setValueAtTime(0.45, t + duration);
+    g.gain.exponentialRampToValueAtTime(0.0001, end);
+    n.connect(bp).connect(g).connect(this.master);
+    n.start(t, Math.random());
+    n.stop(end + 0.05);
+    // the whistle of the vortex
+    const w = this._noiseSrc();
+    const wf = ctx.createBiquadFilter();
+    wf.type = 'bandpass';
+    wf.Q.value = 9;
+    wf.frequency.setValueAtTime(900, t);
+    wf.frequency.exponentialRampToValueAtTime(1700, t + duration);
+    const wg = ctx.createGain();
+    wg.gain.setValueAtTime(0.0001, t);
+    wg.gain.exponentialRampToValueAtTime(0.16, t + 0.3);
+    wg.gain.exponentialRampToValueAtTime(0.0001, end);
+    w.connect(wf).connect(wg).connect(this.master);
+    w.start(t, Math.random());
+    w.stop(end + 0.05);
+    // the rumble under it
+    const r = this._noiseSrc();
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 120;
+    const rg = ctx.createGain();
+    rg.gain.setValueAtTime(0.0001, t);
+    rg.gain.exponentialRampToValueAtTime(0.55, t + 0.08);
+    rg.gain.exponentialRampToValueAtTime(0.0001, end);
+    r.connect(lp).connect(rg).connect(this.master);
+    r.start(t, Math.random());
+    r.stop(end + 0.05);
+    // grit: sand and stones rattling round in it
+    for (let at = 0.12; at < duration + 0.4; at += 0.04 + Math.random() * 0.06) {
+      const c = this._noiseSrc();
+      const cf = ctx.createBiquadFilter();
+      cf.type = 'bandpass';
+      cf.frequency.value = 1800 + Math.random() * 2600;
+      cf.Q.value = 2;
+      const cg = ctx.createGain();
+      const s = t + at;
+      cg.gain.setValueAtTime(0.0001, s);
+      cg.gain.exponentialRampToValueAtTime(0.06 + Math.random() * 0.06, s + 0.003);
+      cg.gain.exponentialRampToValueAtTime(0.0001, s + 0.04);
+      c.connect(cf).connect(cg).connect(this.master);
+      c.start(s, Math.random());
+      c.stop(s + 0.05);
+    }
+  }
+
+  /** Geode's crystal volley: the split cracks open, then crystals ring out as they fly, over a shimmering hum. */
+  _volley(duration) {
+    const ctx = this.ctx, t = ctx.currentTime;
+    // the crack as the split flares
+    const n = this._noiseSrc();
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 1600;
+    bp.Q.value = 0.8;
+    const g = ctx.createGain();
+    this._env(g, t, 0.003, 0.35, 0.18);
+    n.connect(bp).connect(g).connect(this.master);
+    n.start(t, Math.random());
+    n.stop(t + 0.25);
+    // each crystal: a glassy ring (two inharmonic partials) and a little whoosh
+    for (let at = 0.02; at < duration - 0.1; at += 0.05 + Math.random() * 0.035) {
+      const s = t + at, f = 1500 + Math.random() * 1700;
+      this._tone('sine', f, s, 0.002, 0.045 + Math.random() * 0.03, 0.14);
+      this._tone('sine', f * 2.76, s, 0.002, 0.015, 0.08);
+      const w = this._noiseSrc();
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = 3500;
+      const wg = ctx.createGain();
+      this._env(wg, s, 0.01, 0.03, 0.07);
+      w.connect(hp).connect(wg).connect(this.master);
+      w.start(s, Math.random());
+      w.stop(s + 0.1);
+    }
+    // the hum of the crystals, rising
+    const o = this._tone('triangle', 220, t, 0.08, 0.07, duration);
+    o.frequency.linearRampToValueAtTime(440, t + duration);
+    const o2 = this._tone('sine', 330, t, 0.08, 0.05, duration);
+    o2.frequency.linearRampToValueAtTime(660, t + duration);
+  }
+
+  /** Ramhead's stampede: a drumroll of hooves over a rumble, the herd thundering off. */
+  _stampede(duration) {
+    const ctx = this.ctx, t = ctx.currentTime, end = t + duration + 0.4;
+    const r = this._noiseSrc();
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 95;
+    const rg = ctx.createGain();
+    rg.gain.setValueAtTime(0.0001, t);
+    rg.gain.exponentialRampToValueAtTime(0.6, t + 0.1);
+    rg.gain.exponentialRampToValueAtTime(0.0001, end);
+    r.connect(lp).connect(rg).connect(this.master);
+    r.start(t, Math.random());
+    r.stop(end + 0.05);
+    // hooves: thumps in quick, uneven pairs, panned across as the herd runs past
+    for (let at = 0.02; at < duration + 0.2; at += 0.045 + Math.random() * 0.04) {
+      const s = t + at, pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+      if (pan) { pan.pan.value = Math.max(-1, Math.min(1, -0.6 + 1.4 * (at / duration) + (Math.random() - 0.5) * 0.4)); pan.connect(this.master); }
+      const dest = pan || this.master;
+      const o = this._tone('sine', 85 + Math.random() * 25, s, 0.003, 0.22 + Math.random() * 0.1, 0.09, dest);
+      o.frequency.exponentialRampToValueAtTime(42, s + 0.08);
+      const n = this._noiseSrc();
+      const f = ctx.createBiquadFilter();
+      f.type = 'lowpass';
+      f.frequency.value = 420;
+      const g = ctx.createGain();
+      this._env(g, s, 0.002, 0.18, 0.06);
+      n.connect(f).connect(g).connect(dest);
+      n.start(s, Math.random());
+      n.stop(s + 0.1);
+    }
+  }
+
+  /** The Moth Queen's moon swarm: the whir of a thousand small wings and a glitter of chimes. */
+  _swarm(duration) {
+    const ctx = this.ctx, t = ctx.currentTime, end = t + duration + 0.3;
+    const n = this._noiseSrc();
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.Q.value = 0.9;
+    bp.frequency.setValueAtTime(1300, t);
+    bp.frequency.linearRampToValueAtTime(2100, t + duration);
+    // the flutter: the band's level trembling at wingbeat speed
+    const am = ctx.createGain();
+    am.gain.value = 0.5;
+    const lfo = this._count(ctx.createOscillator());
+    lfo.frequency.value = 31;
+    const depth = ctx.createGain();
+    depth.gain.value = 0.45;
+    lfo.connect(depth).connect(am.gain);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.32, t + 0.15);
+    g.gain.exponentialRampToValueAtTime(0.0001, end);
+    n.connect(bp).connect(am).connect(g).connect(this.master);
+    n.start(t, Math.random());
+    n.stop(end + 0.05);
+    lfo.start(t);
+    lfo.stop(end + 0.05);
+    const scale = [0, 3, 7, 10, 12, 15, 19, 22, 24];
+    for (let i = 0; i * 0.07 < duration - 0.1; i++) {
+      const f = 1318.5 * Math.pow(2, scale[(i * 5) % scale.length] / 12);
+      this._tone('sine', f, t + i * 0.07 + Math.random() * 0.03, 0.004, 0.028, 0.3);
+    }
+  }
+
+  /** The Storm Wing's thunderstrike: a sizzle in the air and thunder cracking down, bolt after bolt. */
+  _thunder(duration) {
+    const ctx = this.ctx, t = ctx.currentTime, end = t + duration + 1.2;
+    const z = this._noiseSrc();
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 4200;
+    bp.Q.value = 0.7;
+    const zg = ctx.createGain();
+    zg.gain.setValueAtTime(0.0001, t);
+    zg.gain.exponentialRampToValueAtTime(0.1, t + 0.1);
+    zg.gain.exponentialRampToValueAtTime(0.0001, t + duration + 0.2);
+    z.connect(bp).connect(zg).connect(this.master);
+    z.start(t, Math.random());
+    z.stop(t + duration + 0.25);
+    let k = 0;
+    for (let at = 0.03; at < duration; at += 0.1 + Math.random() * 0.08, k++) {
+      const s = t + at;
+      // the crack
+      const c = this._noiseSrc();
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = 900;
+      const cg = ctx.createGain();
+      this._env(cg, s, 0.002, 0.3 + Math.random() * 0.12, 0.14);
+      c.connect(hp).connect(cg).connect(this.master);
+      c.start(s, Math.random());
+      c.stop(s + 0.2);
+      // and every other one, the thunder rolling after it
+      if (k % 2) continue;
+      const r = this._noiseSrc();
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 130;
+      const rg = ctx.createGain();
+      this._env(rg, s + 0.02, 0.03, 0.42, Math.min(0.9, end - s - 0.1));
+      r.connect(lp).connect(rg).connect(this.master);
+      r.start(s, Math.random());
+      r.stop(Math.min(end, s + 1));
+    }
+  }
+
   _quake(duration) {
     const ctx = this.ctx, t = ctx.currentTime;
     const n = this._noiseSrc();
@@ -473,13 +683,22 @@ export class AudioEngine {
     }
   }
 
-  /** kind: 'atomic' (the Kaiju's roaring beam), 'gravity' (the Hydra's crackling, pulsing beams), 'dust' (the Moth Queen's shimmering scale storm). */
+  /**
+   * kind: 'atomic' (the Kaiju's roaring beam), 'gravity' (the Hydra's crackling, pulsing beams), 'dust' (the Moth Queen's
+   * shimmering scale storm), 'quake' (the Rex's teeth), 'tornado' (the Dune Golem's sand tornado), 'volley' (Geode's crystals),
+   * 'stampede' (Ramhead's herd), 'swarm' (the Moth Queen's moths), 'thunder' (the Storm Wing's lightning).
+   */
   breath(duration = 1.2, kind = 'atomic') {
     if (!this.ctx) return;
     this.duck(0.45, duration);
     if (kind === 'gravity') return this._gravityBeam(duration);
     if (kind === 'dust') return this._dustBeam(duration);
     if (kind === 'quake') return this._quake(duration);
+    if (kind === 'tornado') return this._tornado(duration);
+    if (kind === 'volley') return this._volley(duration);
+    if (kind === 'stampede') return this._stampede(duration);
+    if (kind === 'swarm') return this._swarm(duration);
+    if (kind === 'thunder') return this._thunder(duration);
     const ctx = this.ctx, t = ctx.currentTime;
     const n = this._noiseSrc();
     const f = ctx.createBiquadFilter();

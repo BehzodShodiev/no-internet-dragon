@@ -26,6 +26,9 @@ const SCENES = {
   'volcano-boss-3d-vh-hydra': { level: 2, view: '3d', quality: 'veryhigh', monster: 'ghidorah', after: 'g.nextBossScore = 0;', every: 'if (g.boss.state === "fight") { if (g.rageT <= 0 && g.rage < 1) g._startRage(); g.charge = 1; g._breath(); }', budgetless: true },
   'desert-noon-3d-vh-moth': { level: 0, view: '3d', quality: 'veryhigh', monster: 'mothra', day: 0.25, budgetless: true },
   'phone-medium': { level: 0, view: '3d', quality: 'medium', day: 0.25, screen: { w: 844, h: 390, dpr: 2, mobile: true }, budgetless: true },
+  // the monsters' own attacks (Attacks.js), fired every 1.5 s: the heaviest are the Dune Golem's tornado and the Moth Queen's swarm
+  'desert-tornado-3d': { level: 0, view: '3d', quality: 'high', monster: 'dunegolem', day: 0.25, every: 'g.charge = 1; g._breath();' },
+  'desert-swarm-2d': { level: 0, view: '2d', quality: 'high', monster: 'mothra', day: 0.66, every: 'g.charge = 1; g._breath();' },
 };
 const pick = A.scenes ? String(A.scenes).split(',') : Object.keys(SCENES);
 const { url, close } = await serve(A.url);
