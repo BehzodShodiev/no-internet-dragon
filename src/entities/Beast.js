@@ -89,6 +89,95 @@ const BUILDS = {
       b.legGeo = { upper, lower };
     },
   },
+  // The Dune Golem: a hulking giant of packed sandstone that walks on its fists like a great ape. Massive arms,
+  // shoulders riding high, a small head sunk between them, short legs. Slabs of sandstone plate its back, and
+  // amber light glows in the seams between its boulders.
+  dunegolem: {
+    torso: [0.85, 1.36], tilt: 0.32, hips: [-0.42, -0.22, 0.34], shoulders: [0.62, 0.12, 0.6], upper: 0.6, lower: 0.56,
+    armUpper: 0.74, armLower: 0.72, armBend: -1, neck: [0.82, 0.38], head: 0.3, stride: 0.85, crouch: 0.62,
+    hide: 0xb89462, under: 0x6e5434, mane: 0xa07c4c, bone: 0xc8a674, hoof: 0x5a4430,
+    build(b, noise) {
+      const { hide, under, mane } = b;
+      const rock = (seed, rx, ry, rz) => paint(lump(noise, seed, rx, ry, rz, 0.22, 1.6, 1), hide, under, noise, 0.14);
+      b.addTorso(rock(21, 0.72, 0.5, 0.66), 0.42, 0.22); // chest and shoulders
+      b.addTorso(rock(22, 0.5, 0.42, 0.5), -0.3, -0.08); // belly and hips
+      b.addTorso(rock(23, 0.36, 0.34, 0.34), 0.7, 0.3, 0.4); // shoulder boulders
+      b.addTorso(rock(24, 0.36, 0.34, 0.34), 0.7, 0.3, -0.4);
+      // sandstone slabs over the back, and the glowing seams between the boulders
+      for (let i = 0; i < 5; i++) {
+        const x = -0.45 + i * 0.25, w = 0.34 - i * 0.015;
+        b.addTorso(paint(new THREE.BoxGeometry(0.34, 0.12, w * 2).rotateZ(-0.2 + i * 0.06).rotateX(0.12 * Math.sin(i * 2.1)), mane, under, noise, 0.1), x, 0.28 + 0.08 * i);
+      }
+      // amber light in the joints between the boulders: glowing stones half sunk in them
+      for (const [x, y, z, r] of [[0.08, 0.1, 0.44, 0.1], [0.08, 0.1, -0.44, 0.1], [0.6, -0.1, 0.5, 0.09], [0.6, -0.1, -0.5, 0.09], [-0.1, 0.38, 0.22, 0.08], [-0.1, 0.38, -0.22, 0.08], [0.78, 0.52, 0, 0.09]]) {
+        b.addPlate(new THREE.IcosahedronGeometry(r, 0), x, y, z);
+      }
+      b.addNeck(rock(25, 0.24, 0.22, 0.26), 0.06, -0.02);
+      // head: a block of a brow over deep-set eyes, a heavy jaw
+      b.addHead(paint(lump(noise, 26, 0.24, 0.2, 0.22, 0.12, 2.2, 2), hide, under, noise), 0.04, 0.02);
+      b.addHead(paint(lump(noise, 33, 0.12, 0.07, 0.2, 0.1, 2, 2), mane, under, noise), 0.16, 0.1);
+      b.addJaw(paint(lump(noise, 27, 0.18, 0.08, 0.18, 0.1, 2, 2), hide, under), 0.1, 0.0);
+      b.addEyes([[0.22, 0.04, 0.09], [0.22, 0.04, -0.09]], 0.035);
+      b.mouth.set(0.3, -0.12, 0);
+      // arms: boulder upper arms and forearms, knuckles of stone; legs short and thick on flat stone feet
+      b.armGeo = {
+        upper: mergeLoose([rock(28, 0.2, b.armUpper * 0.5, 0.2).translate(0, -b.armUpper * 0.48, 0)]),
+        lower: mergeLoose([rock(29, 0.16, b.armLower * 0.5, 0.16).translate(0, -b.armLower * 0.45, 0), rock(30, 0.2, 0.15, 0.22).translate(0.04, -b.armLower + 0.1, 0)]),
+      };
+      b.legGeo = {
+        upper: mergeLoose([rock(31, 0.2, b.upper * 0.52, 0.2).translate(0, -b.upper * 0.48, 0)]),
+        lower: mergeLoose([rock(32, 0.15, b.lower * 0.5, 0.15).translate(0, -b.lower * 0.48, 0), rock(34, 0.22, 0.1, 0.17).translate(0.07, -b.lower + 0.08, 0)]),
+      };
+    },
+  },
+  // Geode: a low, armadillo-like beast under a dome of grey rock, split open along its spine with violet crystals
+  // glowing inside the split. Stubby legs, a small pointed head with a crystal horn, a rock-club tail. Ducking, it
+  // hunkers down under its shell.
+  geode: {
+    torso: [0.42, 1.3], hips: [-0.36, -0.3, 0.4], shoulders: [0.78, -0.28, 0.4], upper: 0.5, lower: 0.5,
+    neck: [1.12, 0.26], head: 0.5, stride: 0.8, crouch: 0.6,
+    hide: 0x77767a, under: 0x3c3a3e, mane: 0x8d8b90, bone: 0xb8b0c8, hoof: 0x2a2830,
+    build(b, noise) {
+      const { hide, under } = b;
+      // the shell: a domed, faceted rock with banded plates, and two lips along the split
+      const shell = blob(1, 3, (v) => {
+        const top = Math.max(0, v.y);
+        v.multiplyScalar(1 + 0.05 * noise.noise3(v.x * 2.5, v.y * 2.5, v.z * 2.5) - 0.04 * Math.abs(Math.sin(v.x * 9)));
+        const skirt = 1 + 0.2 * Math.max(0, -v.y);
+        v.x *= 1.25 * skirt; v.z *= 0.74 * skirt; v.y = v.y > 0 ? v.y * 0.66 : v.y * 0.9;
+        v.y -= 0.12 * Math.exp(-(v.z * v.z) / 0.012) * top; // the split along the spine
+      });
+      b.addTorso(paint(shell, hide, under, noise, 0.16), 0, 0.05);
+      for (const z of [0.13, -0.13]) b.addTorso(paint(sweep({ points: [V(-0.9, 0.44, z), V(-0.3, 0.64, z * 1.1), V(0.4, 0.66, z * 1.1), V(0.85, 0.5, z)], segments: 20, radial: 8,
+        section: (t, a, out) => { const r = 0.06 * (0.6 + 0.4 * Math.sin(Math.PI * t)); out.x = Math.sin(a) * r; out.y = Math.cos(a) * r * 1.4; } }), 0x9a989e, 0x5a585e), 0, 0);
+      // crystals in the split: clusters of glowing points
+      for (let i = 0; i < 11; i++) {
+        const x = -0.85 + i * 0.17, h = 0.18 + 0.14 * Math.abs(Math.sin(i * 2.3)) + 0.1 * Math.sin((i / 10) * Math.PI);
+        const top = 0.28 + 0.36 * Math.sqrt(Math.max(0, 1 - (x / 1.25) ** 2));
+        for (const [dz, k, tilt] of [[0, 1, 0], [0.06, 0.65, 0.35], [-0.06, 0.6, -0.35]]) {
+          b.addPlate(new THREE.ConeGeometry(0.05 * k + 0.02, h * k, 5).translate(0, (h * k) / 2, 0).rotateX(tilt), x + 0.04 * k, top - 0.04, dz);
+        }
+      }
+      // tail: a short club of rock
+      b.addTorso(paint(lump(noise, 41, 0.3, 0.12, 0.12, 0.1), hide, under, noise), -1.3, -0.1);
+      b.addTorso(paint(lump(noise, 42, 0.16, 0.15, 0.15, 0.2, 2, 2), hide, under, noise), -1.58, -0.14);
+      // head: small and pointed, a crystal horn on the snout
+      b.addNeck(paint(sweep({ points: [V(-0.15, -0.2), V(0.15, -0.02), V(0.42, 0.08)], segments: 8, radial: 10,
+        section: (t, a, out) => { const r = 0.2 - 0.07 * t; out.x = Math.sin(a) * r; out.y = Math.cos(a) * r; } }), under, hide, noise), 0, 0);
+      b.addHead(paint(lump(noise, 44, 0.3, 0.17, 0.18, 0.05).translate(0.06, 0, 0), hide, under, noise), 0, 0.02);
+      b.addPlate(new THREE.ConeGeometry(0.06, 0.3, 5).rotateZ(-0.35).translate(0, 0.15, 0), 0.16, 0.12);
+      b.addPlate(new THREE.ConeGeometry(0.04, 0.18, 5).rotateZ(-0.7).translate(0, 0.09, 0), 0.3, 0.06);
+      b.addJaw(paint(lump(noise, 45, 0.2, 0.05, 0.11, 0.03), under, hide), 0.12, 0.0);
+      b.addEyes([[0.16, 0.06, 0.12], [0.16, 0.06, -0.12]], 0.035);
+      b.mouth.set(0.38, -0.08, 0);
+      // stubby legs with blunt claws
+      const leg = (len, r0, r1) => paint(limb(len, r0, r1, 0.02), hide, under, noise);
+      b.legGeo = {
+        upper: leg(b.upper, 0.22, 0.16),
+        lower: mergeLoose([leg(b.lower - 0.06, 0.16, 0.14), ...[-0.07, 0, 0.07].map((z) => setVertexColor(new THREE.ConeGeometry(0.035, 0.14, 5).rotateZ(-1.3).translate(0.1, -b.lower + 0.04, z), 0x2a2830))]),
+      };
+    },
+  },
 };
 
 const key = (arr, t) => { const f = THREE.MathUtils.clamp(t, 0, 1) * (arr.length - 1), i = Math.min(arr.length - 2, Math.floor(f)), k = f - i; return arr[i] + (arr[i + 1] - arr[i]) * (k * k * (3 - 2 * k)); };
@@ -225,14 +314,18 @@ export class Beast {
       hip.position.set(x, y, z);
       this.torso.add(hip);
       const knee = new THREE.Group();
-      knee.position.set(0, -b.upper, 0);
+      knee.position.set(0, -(front ? b.armUpper ?? b.upper : b.upper), 0);
       hip.add(knee);
       return { hip, knee, front, z, foot: new THREE.Object3D() };
     };
     // order: front left, front right, hind left, hind right; a gallop: the hind pair lands, then the front pair
     const [hx, hy, hz] = b.hips, [sx, sy, sz] = b.shoulders;
     this.legs.push({ ...mk(sx, sy, sz, true), off: 0.5 }, { ...mk(sx, sy, -sz, true), off: 0.6 }, { ...mk(hx, hy, hz, false), off: 0.0 }, { ...mk(hx, hy, -hz, false), off: 0.1 });
-    this.upper = b.upper; this.lower = b.lower;
+    for (const L of this.legs) {
+      L.a = L.front ? b.armUpper ?? b.upper : b.upper;
+      L.b = L.front ? b.armLower ?? b.lower : b.lower;
+      L.knee.position.y = -L.a;
+    }
   }
 
   /** The build functions add geometry to parts through this (merged per part and material at the end). */
@@ -249,6 +342,7 @@ export class Beast {
       addJaw: (g, x, y, z = 0) => parts.jaw.push(g.translate(x, y, z)),
       addEyes: (list, r) => { for (const [x, y, z] of list) { const e = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), this.eyeMat); e.position.set(x, y, z); this.head.add(e); } },
       set legGeo(v) { parts.legGeo = v; },
+      set armGeo(v) { parts.armGeo = v; },
       upper: b.upper, lower: b.lower,
     };
   }
@@ -268,7 +362,8 @@ export class Beast {
     mesh(p.head, this.hideMat, this.head);
     mesh(p.jaw, this.hideMat, this.jaw);
     for (const L of this.legs) {
-      const u = new THREE.Mesh(p.legGeo.upper, this.hideMat), l = new THREE.Mesh(p.legGeo.lower, this.hideMat);
+      const g = L.front && p.armGeo ? p.armGeo : p.legGeo;
+      const u = new THREE.Mesh(g.upper, this.hideMat), l = new THREE.Mesh(g.lower, this.hideMat);
       u.castShadow = l.castShadow = true;
       L.hip.add(u);
       L.knee.add(l);
@@ -318,13 +413,13 @@ export class Beast {
 
     // torso: a gallop's rock and bob; down into a crouch for a duck; pitched by the climb or fall in the air
     const ty = b.torso[1] - b.crouch * duck + run * 0.07 * Math.cos(TAU * 2 * ph) + 0.015 * breathe * (1 - this.run) - 0.5 * this.dead;
-    const pitch = 0.07 * Math.sin(TAU * ph) * run + THREE.MathUtils.clamp((st.vy || 0) * 0.02, -0.25, 0.3) * this.air
+    const pitch = (b.tilt || 0) * (1 - duck) + 0.07 * Math.sin(TAU * ph) * run + THREE.MathUtils.clamp((st.vy || 0) * 0.02, -0.25, 0.3) * this.air
       - 0.08 * duck + 0.06 * this.roar - 0.1 * this.bite;
     this.torso.position.set(b.torso[0] + 0.12 * this.bite, ty, 0);
     this.torso.rotation.set(1.35 * this.dead, 0, pitch);
     // neck and head: low for the duck and the charge, up for a roar or the breath; the head butts forward in a smash
     this.neck.rotation.z = -0.62 * duck + 0.4 * this.roar + 0.25 * this.breath - 0.5 * this.bite + 0.04 * Math.sin(TAU * 2 * ph) * run - 0.3 * this.dead;
-    this.head.rotation.z = -this.neck.rotation.z * 0.45 - 0.2 * this.bite + 0.12 * duck;
+    this.head.rotation.z = -this.neck.rotation.z * 0.45 - (b.tilt || 0) * (1 - duck) - 0.2 * this.bite + 0.12 * duck;
     this.head.position.x = b.head + 0.22 * this.bite;
     this.jaw.rotation.z = -(0.03 + 0.5 * this.roar + 0.45 * this.breath + 0.25 * this.dead);
 
@@ -344,7 +439,7 @@ export class Beast {
       // feet under the hip; in the air they tuck up (fore legs folded back, hind legs forward)
       let tx = hx + fx * (1 - this.air) + (L.front ? 0.12 : -0.05) * duck, tyy = fy * (1 - this.air);
       tx += ((L.front ? hx - 0.35 : hx + 0.3) - tx) * this.air;
-      tyy += (hy - (b.upper + b.lower) * 0.62 - tyy) * this.air;
+      tyy += (hy - (L.a + L.b) * 0.62 - tyy) * this.air;
       this._ik(L, hx, hy, tx, tyy, pitch);
       const inStance = p < stanceF && this.air < 0.3 && this.run > 0.5;
       if (i === 0 || i === 3) {
@@ -358,14 +453,14 @@ export class Beast {
 
   /** Two-bone IK in the leg's plane: fore knees jut forward, hind hocks back (as on a ram). */
   _ik(L, hx, hy, tx, ty, pitch) {
-    const a = this.upper, b = this.lower;
+    const a = L.a, b = L.b;
     let dx = tx - hx, dy = ty - hy;
     let d = Math.hypot(dx, dy);
     const max = a + b - 0.001;
     if (d > max) { dx *= max / d; dy *= max / d; d = max; }
     const base = Math.atan2(dx, -dy); // angle from straight down, + toward +x
     const k = Math.acos(THREE.MathUtils.clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1));
-    const bend = L.front ? 1 : -1;
+    const bend = (L.front ? 1 : -1) * (L.front ? this.b.armBend ?? 1 : 1);
     const th1 = base + bend * k;
     const kx = hx + a * Math.sin(th1), ky = hy - a * Math.cos(th1);
     const th2 = Math.atan2(hx + dx - kx, -(hy + dy - ky));

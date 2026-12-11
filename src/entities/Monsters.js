@@ -125,9 +125,9 @@ export const MONSTERS = [
     ]),
   },
   {
-    id: 'dunegolem', name: 'Dune Golem', variant: 'dunegolem', voice: 0.7, sound: { roar: 'growl', breath: 'dust' },
+    id: 'dunegolem', name: 'Dune Golem', variant: 'dunegolem', model: 'beast', voice: 0.7, sound: { roar: 'growl', breath: 'dust' },
     attackName: 'SANDBLAST', trait: 'sand', since: 20798,
-    note: 'A giant of packed desert sand, lit from inside. SANDFORM: the first hit in each stage turns it to sand instead of ending the run, and it re-forms a moment later. That safety net is an edge: score ×0.85.',
+    note: 'A hulking giant of packed sandstone that walks on its fists like a great ape, amber light glowing in its joints. SANDFORM: the first hit in each stage turns it to sand instead of ending the run, and it re-forms a moment later. That safety net is an edge: score ×0.85.',
     goal: { stat: 'bestL1', need: 8000, text: 'Score 8,000 in one Desert run' },
     skins: looks({
       id: 'dunegolem', name: 'Dune', note: 'Packed sand, amber light in the cracks', swatch: 0xb08a57,
@@ -147,9 +147,9 @@ export const MONSTERS = [
     ]),
   },
   {
-    id: 'geode', name: 'Geode', variant: 'geode', voice: 0.9, sound: { roar: 'growl', breath: 'atomic' },
+    id: 'geode', name: 'Geode', variant: 'geode', model: 'beast', voice: 0.9, sound: { roar: 'growl', breath: 'atomic' },
     attackName: 'GEODE BEAM', trait: 'field', since: 20798,
-    note: 'A beast of grey rock split open along its spine like a geode, crystals glowing inside the split. CRYSTAL FIELD: everything its beam burns leaves crystals behind, and its Kaiju Rage pulls crystals in from twice as far. Those crystals are an edge: score ×0.9.',
+    note: 'A low, armoured beast under a dome of grey rock, split open along its spine like a geode, crystals glowing inside the split. CRYSTAL FIELD: everything its beam burns leaves crystals behind, and its Kaiju Rage pulls crystals in from twice as far. Those crystals are an edge: score ×0.9.',
     goal: { stat: 'rages', need: 15, text: 'Unleash Kaiju Rage 15 times in total' },
     skins: looks({
       // plate: the crystals in the split; glow: their light
