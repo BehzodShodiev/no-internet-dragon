@@ -132,6 +132,104 @@ export class Frost {
     return g;
   }
 
+  // ------------------------------------------------------------------ creatures
+  _buildCreatures() {
+    const noise = createNoise(707);
+    // a snowball: a lumpy ball of packed snow with a few stones and twigs caught in it
+    const ball = new THREE.IcosahedronGeometry(0.78, 3);
+    const p = ball.attributes.position;
+    const col = new Float32Array(p.count * 3), c = new THREE.Color();
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+      const k = 1 + 0.07 * noise.noise3(x * 2.2, y * 2.2, z * 2.2);
+      p.setXYZ(i, x * k, y * k, z * k);
+      c.set(0xf2f6fc).multiplyScalar(0.86 + 0.14 * noise.noise3(x * 5, y * 5, z * 5));
+      if (noise.noise3(x * 6 + 9, y * 6, z * 6) > 0.62) c.set(0x5a5a62);
+      col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+    }
+    ball.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    ball.computeVertexNormals();
+    this.snowballGeo = ball;
+    // an icicle: a long tapered spike of ice; where it lands, a cluster of broken shards
+    this.icicleGeo = mergeLoose([new THREE.ConeGeometry(0.2, 1.6, 7).rotateX(Math.PI).translate(0, 0.8, 0), new THREE.CylinderGeometry(0.22, 0.2, 0.25, 7).translate(0, 1.7, 0)]);
+    const rand = mulberry32(708);
+    const shards = [];
+    for (let i = 0; i < 6; i++) {
+      const h = 0.18 + rand() * 0.24;
+      shards.push(new THREE.ConeGeometry(0.07 + rand() * 0.05, h, 5).translate(0, h / 2, 0).rotateZ((rand() - 0.5) * 1.1).translate((rand() - 0.5) * 1.3, 0, (rand() - 0.5) * 0.9));
+    }
+    this.shardGeo = mergeLoose(shards);
+    this.markGeo = new THREE.RingGeometry(0.75, 1.05, 32).rotateX(-Math.PI / 2).translate(0, 0.04, 0);
+    this.markMat = new THREE.MeshBasicMaterial({ color: 0x7fd8ff, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+    // a frost owl, nose toward -x: slate grey barred with darker bands (it reads against snow and sky alike), a pale
+    // face disc with amber eyes, broad wings with dark tips
+    const body = [];
+    body.push(part(new THREE.SphereGeometry(0.34, 14, 10).scale(1.25, 0.95, 0.95), 0x6c7484));
+    body.push(part(new THREE.SphereGeometry(0.22, 12, 10).scale(0.85, 1, 1), 0x7a8292, -0.36, 0.12, 0)); // head
+    body.push(part(new THREE.CircleGeometry(0.16, 14).rotateY(-Math.PI / 2), 0xe8ecf2, -0.545, 0.12, 0)); // face disc
+    body.push(part(new THREE.ConeGeometry(0.05, 0.1, 5).rotateZ(Math.PI / 2), 0x3a3430, -0.56, 0.1, 0)); // beak
+    body.push(part(new THREE.ConeGeometry(0.16, 0.36, 6).rotateZ(-Math.PI / 2).scale(1, 0.4, 1.4), 0x5a6272, 0.48, 0.02, 0)); // tail
+    for (let i = 0; i < 10; i++) body.push(part(new THREE.SphereGeometry(0.035, 6, 4), 0x2e3440, -0.1 + (i % 5) * 0.12, 0.18 - Math.floor(i / 5) * 0.12, (i % 2 ? 1 : -1) * 0.26));
+    this.owlBody = mergeLoose(body);
+    this.owlEyes = mergeLoose([0.07, -0.07].map((z) => part(new THREE.SphereGeometry(0.05, 8, 6), 0xffb020, -0.56, 0.15, z)));
+    const wing = new THREE.Shape();
+    wing.moveTo(0, 0);
+    wing.quadraticCurveTo(0.35, 0.55, 0.15, 1.15);
+    wing.lineTo(-0.1, 1.05);
+    wing.quadraticCurveTo(-0.25, 0.5, -0.32, 0.05);
+    wing.lineTo(0, 0);
+    const wg = new THREE.ShapeGeometry(wing, 8).rotateX(Math.PI / 2); // spans +z
+    const wc = new Float32Array(wg.attributes.position.count * 3), cc = new THREE.Color();
+    for (let i = 0; i < wg.attributes.position.count; i++) {
+      const zz = wg.attributes.position.getZ(i);
+      cc.set(0x7a8292).lerp(new THREE.Color(0x2e3440), Math.max(0, Math.sin(zz * 14)) * 0.5 + 0.5 * THREE.MathUtils.smoothstep(zz, 0.75, 1.1));
+      wc[i * 3] = cc.r; wc[i * 3 + 1] = cc.g; wc[i * 3 + 2] = cc.b;
+    }
+    wg.setAttribute('color', new THREE.BufferAttribute(wc, 3));
+    this.owlWing = wg;
+  }
+
+  makeSnowball() {
+    this.snowballGeo || this._buildCreatures();
+    const m = new THREE.Mesh(this.snowballGeo, this.snowMat);
+    m.castShadow = m.receiveShadow = true;
+    return m;
+  }
+
+  /** The meteor flow's parts (Obstacles._updateMeteor): ring = the marker, ball = the falling icicle, crater = shards. */
+  makeIcicle() {
+    this.icicleGeo || this._buildCreatures();
+    const g = new THREE.Group();
+    const ring = new THREE.Mesh(this.markGeo, this.markMat.clone());
+    const ball = new THREE.Mesh(this.icicleGeo, this.iceMat);
+    const crater = new THREE.Mesh(this.shardGeo, this.iceMat);
+    ball.castShadow = crater.castShadow = true;
+    g.add(ring, ball, crater);
+    g.userData = { ring, ball, crater };
+    return g;
+  }
+
+  /** mats: { body (rimmed by Obstacles, like the other flyers), eye } */
+  makeOwl(mats) {
+    this.owlBody || this._buildCreatures();
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(this.owlBody, mats.body);
+    body.castShadow = true;
+    g.add(body, new THREE.Mesh(this.owlEyes, mats.eye));
+    const wings = [];
+    for (const s of [1, -1]) {
+      const w = new THREE.Mesh(this.owlWing, mats.body);
+      w.position.set(-0.05, 0.12, s * 0.22);
+      w.scale.set(1, 1, s);
+      w.castShadow = true;
+      g.add(w);
+      wings.push({ w, s });
+    }
+    g.scale.setScalar(1.15);
+    g.userData = { wings };
+    return g;
+  }
+
   update(time) {
     this.iceMat.emissiveIntensity = 0.3 + 0.08 * Math.sin(time * 1.3);
   }

@@ -56,6 +56,14 @@ export const PIECES = {
     { id: 'grove', title: 'THE GROVE', gapK: 1.2, items: [{ type: 'tree' }, { type: 'bog' }, { type: 'tree' }] },
     { id: 'burrs', title: 'THORN TUMBLE', gapK: 1.15, minCycle: 1, items: [{ type: 'thornpod' }, { type: 'thornpod' }, { type: 'thornpod' }] },
   ],
+  // Frostfall: a line of crevasses; from loop 2 an icicle fall (the meteor shower's rules)
+  snowfield: [
+    { id: 'crevasses', title: 'CREVASSE FIELD', gapK: 1, items: [{ type: 'crevasse' }, { type: 'crevasse' }, { type: 'crevasse' }] },
+  ],
+  glacier: [
+    { id: 'icefall', title: 'ICEFALL', gapK: 1.05, items: [{ type: 'icicle' }, { type: 'icicle' }, { type: 'icicle' }] },
+    { id: 'pines', title: 'PINE GATE', gapK: 1.2, items: [{ type: 'pine' }, { type: 'crevasse' }, { type: 'pine' }] },
+  ],
   inferno: [
     { id: 'gate', title: 'FORTRESS GATE', gapK: 1.2, items: [{ type: 'pillar' }, { type: 'hedgehog' }, { type: 'pillar' }] },
     { ...meteorShower, minCycle: 1 },

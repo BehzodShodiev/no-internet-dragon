@@ -825,13 +825,14 @@ export class Game {
       boulder: o._spawnBoulder(12), jeep: o._spawnJeep(12), tree: o._spawnTree(), bog: o._spawnBog(),
       thornpod: o._spawnThornPod(12), vinepod: o._spawnVinePod(), dragonfly: o._spawnDragonfly(12),
       icespike: o._spawnSpikes(), crevasse: o._spawnCrevasse(), pine: o._spawnPine(),
+      snowball: o._spawnSnowball(12), icicle: o._spawnIcicle(), snowowl: o._spawnOwl(12),
       shock: o.spawnShock(0, 10, 0), beam: o.spawnBeam(0, 1.95, 0), ram: o.spawnRam(0, 10, 0),
     };
     const unwarmed = Object.keys(o.pools).filter((k) => !T[k]);
     if (unwarmed.length) console.warn('prewarm: no sample for', unwarmed.join(', '), '(its shaders will compile mid-run)');
     const temp = Object.values(T);
     temp.forEach((t, i) => t.group.position.set(-2 + i * 2.5, 1, 2));
-    for (const k of ['meteor', 'artillery']) { const u = T[k].model.userData; u.ball.visible = u.crater.visible = true; }
+    for (const k of ['meteor', 'artillery', 'icicle']) { const u = T[k].model.userData; u.ball.visible = u.crater.visible = true; }
     this.volcano.setActive(true);
     this.dragonLight.intensity = 1;
     this.city.setActive(true);
@@ -1701,7 +1702,7 @@ export class Game {
     cs.begin();
     cs.add(-0.1, 0, 2.8 * this.skin.hitX, 1.7, 1 - Math.min(1, Math.max(0, this.y) / 3.5));
     for (const o of this.obstacles.active) {
-      if (o.dead || o.y > 0.3 || !o.group || o.type === 'lava' || o.type === 'meteor' || o.type === 'artillery') continue;
+      if (o.dead || o.y > 0.3 || !o.group || o.type === 'lava' || o.type === 'meteor' || o.type === 'artillery' || o.type === 'icicle' || o.type === 'bog' || o.type === 'crevasse') continue;
       const p = o.group.position;
       if (p.x < -20 || p.x > 120) continue;
       cs.add(p.x, p.z, o.width * 1.3, Math.min(3, Math.max(1.1, o.width * 0.8)));
@@ -1861,7 +1862,7 @@ export class Game {
       ptero: [0x6b4a36, 8, 0.2], tower: [0x7a5a3c, 18, 0.3], fuel: [0xd0cbbd, 16, 0.34], building: [0xc9bba4, 28, 0.45],
       car: [0x8a8f96, 12, 0.26], rock: [0x8a5f45, 12, 0.3], hedgehog: [0x55595e, 6, 0.2], shell: [0x553322, 3, 0.1], missile: [0xbbbbbb, 4, 0.12],
       boulder: [0x8a5f45, 14, 0.32], jeep: [0x5b6236, 14, 0.28], tree: [0x5e4632, 14, 0.34],
-      icespike: [0xbfe6ff, 12, 0.18], pine: [0x24412f, 14, 0.32],
+      icespike: [0xbfe6ff, 12, 0.18], pine: [0x24412f, 14, 0.32], snowball: [0xf2f6fc, 16, 0.28], snowowl: [0x6c7484, 10, 0.18],
       thornpod: [0x5e5a24, 12, 0.24], vinepod: [0xc4521c, 10, 0.2], dragonfly: [0x2a8f8a, 8, 0.16],
     };
     const [c, n, s] = DEB[o.type] || [0x888888, 8, 0.25];
@@ -2004,6 +2005,17 @@ export class Game {
 
   /** A meteor or an artillery shell hits the track ahead: fireball, shake, and it leaves a crater to jump. */
   _meteorImpact(o) {
+    if (o.type === 'icicle') {
+      // an icicle shatters on the snow: a burst of ice and powder, no fire
+      this.audio.glass();
+      this.rig.shake(0.2);
+      for (let i = 0; i < 18; i++) {
+        const a = Math.random() * Math.PI;
+        this.sparks.emit(o.x, 0.3, (Math.random() - 0.5), Math.cos(a) * 5, 2 + Math.random() * 5, (Math.random() - 0.5) * 4, 0.45 + Math.random() * 0.4, 0.3, 0.05, 0.8, 1.0, 1.3, 1, 1.2, 14, 1);
+      }
+      for (let i = 0; i < 10; i++) this.dust.emit(o.x + (Math.random() - 0.5) * 2, 0.3, (Math.random() - 0.5) * 1.5, (Math.random() - 0.5) * 3, 0.8 + Math.random(), (Math.random() - 0.5) * 2, 0.9, 0.6, 2.2, 0.88, 0.92, 0.98, 0.6, 2, 0.3, 1);
+      return;
+    }
     this._blast(o.x, 0.4, 0.9);
     for (let i = 0; i < 16; i++) {
       const a = Math.random() * Math.PI;
@@ -2936,7 +2948,7 @@ export class Game {
     // chargers kick up a trail of dust, so you can see them coming in fast
     if (this.state === 'running') {
       for (const o of this.obstacles.active) {
-        if ((o.type !== 'boulder' && o.type !== 'jeep' && o.type !== 'thornpod') || o.dead || o.x > 90 || Math.random() > dt * 22) continue;
+        if ((o.type !== 'boulder' && o.type !== 'jeep' && o.type !== 'thornpod' && o.type !== 'snowball') || o.dead || o.x > 90 || Math.random() > dt * 22) continue;
         const ash = this.level.biome === 'volcano', earth = this.level.biome === 'jungle', snowy = this.level.biome === 'frost';
         this.dust.emit(o.x + o.width * 0.45, 0.25, o.group.position.z + (Math.random() - 0.5) * 1.2, 2 + Math.random() * 3, 0.6 + Math.random(), (Math.random() - 0.5),
           0.8 + Math.random() * 0.5, 0.5, 1.9, ash ? 0.3 : earth ? 0.36 : snowy ? 0.85 : 0.62, ash ? 0.24 : earth ? 0.3 : snowy ? 0.9 : 0.54, ash ? 0.22 : earth ? 0.2 : snowy ? 0.98 : 0.42, 0.5, 2, 0.2, 1);

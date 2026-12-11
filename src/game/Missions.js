@@ -30,6 +30,7 @@ export const MISSIONS = [
   run('cactus6', 1, 'Smash 6 cacti in one run', 'smash', 6, { types: ['cactusS', 'cactusL'] }),
   run('car4', 1, 'Smash 4 cars in one run', 'smash', 4, { types: ['car'] }),
   run('tree3', 1, 'Smash 3 giant trees in one run', 'smash', 3, { types: ['tree'] }),
+  run('owl2', 2, 'Smash 2 frost owls in one run', 'smash', 2, { types: ['snowowl'] }),
   run('pine3', 1, 'Smash 3 frozen pines in one run', 'smash', 3, { types: ['pine'] }),
   run('pod3', 1, 'Smash 3 hanging seed pods in one run', 'smash', 3, { types: ['vinepod'] }),
   run('burn6', 1, 'Burn 6 things with your breath in one run', 'burn', 6),
