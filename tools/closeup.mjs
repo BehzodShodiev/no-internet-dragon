@@ -70,7 +70,7 @@ const setup = await s.evaluate(`(async () => { const g = window.__game;
       g.dragon.getMouthWorld(m); const q = P(m.x, m.y); ctx.fillStyle = '#00e0ff'; ctx.fillRect(q[0] - 4, q[1] - 4, 8, 8);
       requestAnimationFrame(draw); };
     draw(); }` : ''}
-  return g.monster.id + ' ' + g.renderer.qualityName + ' detail ' + (g.dragon.detail || 'std') + (g.dragon.voxelFaces ? ' faces ' + g.dragon.voxelFaces : ''); })()`);
+  return g.monster.id + ' ' + g.renderer.qualityName + ' detail ' + (g.dragon.detail || 'std') + (g.dragon.sculptTris ? ' tris ' + g.dragon.sculptTris + ' built in ' + g.dragon.buildMs + ' ms' : ''); })()`);
 console.log(setup);
 await sleep(2500); // a pending model swap and its shader compile
 for (const name of views) {

@@ -12,7 +12,7 @@
 // Everything is pooled and instanced; nothing is allocated per frame; no lights are added (a new light would
 // recompile every material).
 import * as THREE from 'three';
-import { Sculpt, crystal } from '../entities/VoxelArt.js';
+import { Sculpt, crystal } from '../entities/SculptArt.js';
 
 const rand = Math.random;
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
@@ -37,7 +37,21 @@ export class AttackKit {
 // ------------------------------------------------------------------ the Dune Golem's SAND TORNADO
 
 const FUNNELS = 14; // the tornado and the dust devils it leaves on the ground behind it
-const CUBES = 200; // sand and stone whirling round it
+
+/** A chunk of stone about the size of a unit cube: a dodecahedron with its corners pushed in and out, flat shaded. */
+function rockChunk() {
+  const g = new THREE.DodecahedronGeometry(0.56, 0);
+  const p = g.attributes.position;
+  // each corner moves by where it is, so a corner shared by three faces moves once and the faces stay closed
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const k = 0.8 + 0.34 * (0.5 + 0.5 * Math.sin(x * 9.1 + y * 5.7 + z * 3.3));
+    p.setXYZ(i, x * k, y * k * 0.84, z * k);
+  }
+  g.computeVertexNormals(); // the faces are separate triangles: flat shading
+  return g;
+}
+const CHUNKS = 200; // sand and stone whirling round it
 const TORNADO_H = 9.5, TORNADO_R = 3.1;
 /** How far ahead the funnel rides in 2D, where only about 20 units of track show (in 3D it rides the attack's front). */
 const REACH_2D = 12;
@@ -118,18 +132,18 @@ export class Tornado {
     this.funnels.renderOrder = 2;
     this.funnels.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     kit.scene.add(this.funnels);
-    // ---- the cubes of sand and stone: one instanced draw, coloured per cube
-    this.cubes = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ roughness: 0.92 }), CUBES);
-    this.cubes.count = 0;
-    this.cubes.frustumCulled = false;
-    this.cubes.castShadow = true;
-    this.cubes.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    this.cubes.setColorAt(0, new THREE.Color(1, 1, 1));
-    kit.scene.add(this.cubes);
+    // ---- the chunks of sand and stone: one instanced draw, coloured per chunk
+    this.chunks = new THREE.InstancedMesh(rockChunk(), new THREE.MeshStandardMaterial({ roughness: 0.92 }), CHUNKS);
+    this.chunks.count = 0;
+    this.chunks.frustumCulled = false;
+    this.chunks.castShadow = true;
+    this.chunks.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.chunks.setColorAt(0, new THREE.Color(1, 1, 1));
+    kit.scene.add(this.chunks);
     // state
     this.main = { on: false, x: 0, z: 0, h: 0, a: 0, t: 0, fade: 0, seed: 0 };
     this.devils = []; // { x, z, h, r, age, life, seed }
-    this.list = []; // cubes: { orbit, ang, w, rad, v, rise, x, y, z, vx, vy, vz, s, r, g, b, life, spin }
+    this.list = []; // chunks: { orbit, ang, w, rad, v, rise, x, y, z, vx, vy, vz, s, r, g, b, life, spin }
     this.fed = false;
     this.devilT = 0;
     this.markT = 0;
@@ -192,7 +206,7 @@ export class Tornado {
         0.6 + rand() * 0.7, 1.0, 2.6 + rand() * 1.6, ...this._sand(0.9 + rand() * 0.2), 0.5, 1.4, -0.3, 1);
     }
     // sand and stones drawn into it from the ground
-    for (let i = 0; i < 5; i++) this._cube(true, m.x, m.z, rand() * 0.15, null);
+    for (let i = 0; i < 5; i++) this._chunk(true, m.x, m.z, rand() * 0.15, null);
     // where it passes: a scoured groove, and small dust devils left spinning (they scroll into view in 2D)
     this.markT -= dt;
     if (this.markT <= 0 && m.h > 0.5) { this.markT = 0.07; blasts.mark(m.x, m.z + (rand() - 0.5) * 0.4, 1.5 + rand() * 0.4, this.glow); }
@@ -204,9 +218,9 @@ export class Tornado {
     }
   }
 
-  /** A cube of sand or stone. orbit: whirling round the tornado (from height v0), else flung from (x, y). */
-  _cube(orbit, x, z, v0, color, y = 0) {
-    if (this.list.length >= CUBES) this.list.shift();
+  /** A chunk of sand or stone. orbit: whirling round the tornado (from height v0), else flung from (x, y). */
+  _chunk(orbit, x, z, v0, color, y = 0) {
+    if (this.list.length >= CHUNKS) this.list.shift();
     const big = color ? rand() < 0.5 : rand() < 0.15;
     const s = big ? 0.2 + rand() * 0.16 : 0.08 + rand() * 0.08;
     let r, gr, b;
@@ -224,7 +238,7 @@ export class Tornado {
   hit(o, g, color) {
     // the wreck is torn up into the storm
     const m = this.main;
-    for (let i = 0; i < 14; i++) this._cube(true, m.x, m.z, rand() * 0.3, color, o.y);
+    for (let i = 0; i < 14; i++) this._chunk(true, m.x, m.z, rand() * 0.3, color, o.y);
     this.kit.debris.burst(o.x, o.y + 0.5, o.width, 1.5, 6, color, 0.24, 1.4);
   }
 
@@ -294,7 +308,7 @@ export class Tornado {
     this.funnels.count = n;
     if (n) { this.funnels.instanceMatrix.needsUpdate = true; this.fx.needsUpdate = true; }
     this.uniforms.uTime.value = this.time;
-    // ---- cubes: whirling up round the tornado, then flung out to fall and roll away with the ground
+    // ---- chunks: whirling up round the tornado, then flung out to fall and roll away with the ground
     let c = 0;
     const T = this.time, H = TORNADO_H * (0.15 + 0.85 * m.h), R = TORNADO_R * (0.4 + 0.6 * m.h);
     for (const q of this.list) {
@@ -322,13 +336,13 @@ export class Tornado {
       this._p.set(q.x, q.y, q.z);
       this._q.setFromEuler(this._e.set(q.spin, q.spin * 0.7, 0));
       this._s.setScalar(q.s * shrink);
-      this.cubes.setMatrixAt(c, this._m.compose(this._p, this._q, this._s));
-      this.cubes.setColorAt(c, this._c.setRGB(q.r, q.g, q.b));
+      this.chunks.setMatrixAt(c, this._m.compose(this._p, this._q, this._s));
+      this.chunks.setColorAt(c, this._c.setRGB(q.r, q.g, q.b));
       this.list[c++] = q;
     }
     this.list.length = c;
-    this.cubes.count = c;
-    if (c) { this.cubes.instanceMatrix.needsUpdate = true; this.cubes.instanceColor.needsUpdate = true; }
+    this.chunks.count = c;
+    if (c) { this.chunks.instanceMatrix.needsUpdate = true; this.chunks.instanceColor.needsUpdate = true; }
   }
 
   setLight(lit) {
@@ -340,7 +354,7 @@ export class Tornado {
     this.devils.length = 0;
     this.list.length = 0;
     this.funnels.count = 0;
-    this.cubes.count = 0;
+    this.chunks.count = 0;
   }
 }
 
@@ -349,12 +363,12 @@ export class Tornado {
 const SHARDS = 110;
 const GRAV = 30;
 
-/** A shard: a hexagonal crystal of cubes, its root at 0 and its point at +1 (the Geode's own voxel crystal). */
+/** A shard: a faceted hexagonal crystal, its root at 0 and its point at +1 (the Geode's own crystal), dim root to bright tip. */
 function shardGeometry() {
-  const s = new Sculpt(0.1);
+  const s = new Sculpt();
   const cr = crystal(0, 0, 0, 0, 1, 0, 0.17, 0.46, 0.54);
   s.add(cr, () => { const v = 0.35 + 0.65 * Math.max(0, cr.at); return [v, v, v]; }, 'glow');
-  return s.mesh({ jitter: 0.06 }).glow;
+  return s.mesh().glow;
 }
 
 export class Volley {
@@ -365,7 +379,7 @@ export class Volley {
     this.mat.onBeforeCompile = (sh) => {
       sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance *= vColor;');
     };
-    this.mat.customProgramCacheKey = () => 'voxel-glow';
+    this.mat.customProgramCacheKey = () => 'crystal-glow';
     this.mesh = new THREE.InstancedMesh(shardGeometry(), this.mat, SHARDS);
     this.mesh.count = 0;
     this.mesh.frustumCulled = false;

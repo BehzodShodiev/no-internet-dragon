@@ -10,13 +10,37 @@
 // Coordinates: the visible body is built in world units (the game scales the root group by DRAGON_SCALE, and the
 // body undoes that), facing +x, feet at y = 0.
 //
-// Voxel builds (`voxel: true`: the Dune Golem and Geode) are sculpted in cubes, part by rigid part, in the Pixel
-// Rex's style (VoxelArt.js): b.sculpt(part) is that part's Sculpt, in the part's own frame.
+// Sculpted builds (`sculpt: true`: the Dune Golem and Geode) are modelled part by rigid part from shapes added,
+// carved and repainted in order, and meshed as smooth surfaces (SculptArt.js): b.sculpt(part) is that part's Sculpt,
+// in the part's own frame. (R2 built them in cubes; the owner liked the designs but not the cubes, so R3 smoothed them.)
 import * as THREE from 'three';
 import { Dragon, DRAGON_SCALE } from './Dragon.js';
 import { blob, sweep, mergeLoose, mergeGeometries, setVertexColor } from '../gfx/geometry.js';
 import { createNoise } from '../gfx/noise.js';
-import { Sculpt, VOXEL, box, ball, capsule, crystal, line, inter, thicken, skin, rough, move, mixHex } from './VoxelArt.js';
+import { Sculpt, UNIT, box, ball, capsule, crystal, line, inter, thicken, skin, rough, move, mixHex } from './SculptArt.js';
+
+/**
+ * A fine grain of stone for sculpted hides (GLSL): two octaves of value noise in the part's own space, bumped into
+ * the normal through screen-space derivatives (three's bump-map method), so the grain stays put on the body.
+ */
+const STONE_GRAIN = /* glsl */ `
+  float sgHash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+  float sgNoise(vec3 x) {
+    vec3 i = floor(x), f = fract(x);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(mix(sgHash(i), sgHash(i + vec3(1, 0, 0)), f.x), mix(sgHash(i + vec3(0, 1, 0)), sgHash(i + vec3(1, 1, 0)), f.x), f.y),
+               mix(mix(sgHash(i + vec3(0, 0, 1)), sgHash(i + vec3(1, 0, 1)), f.x), mix(sgHash(i + vec3(0, 1, 1)), sgHash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+  }
+  vec3 stoneGrain(vec3 n, vec3 p, float faceDir) {
+    float h = 0.006 * sgNoise(p * 24.0) + 0.0025 * sgNoise(p * 61.0);
+    vec2 dH = vec2(dFdx(h), dFdy(h));
+    vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition);
+    vec3 r1 = cross(sy, n), r2 = cross(n, sx);
+    float det = dot(sx, r1) * faceDir;
+    vec3 g = sign(det) * (dH.x * r1 + dH.y * r2);
+    return normalize(abs(det) * n - g);
+  }
+`;
 
 const TAU = Math.PI * 2;
 const V = (x, y, z = 0) => new THREE.Vector3(x, y, z);
@@ -101,24 +125,26 @@ const BUILDS = {
   // through the seams between its blocks, in veins across its chest and a glyph on each shoulder; a little
   // saguaro grows on its back.
   dunegolem: {
-    voxel: true, attackPose: 'slam', glowGain: 2.2,
+    sculpt: true, attackPose: 'slam', glowGain: 1.3, glowAlbedo: 0.35, // its light is embers: a dark base colour, so the glow carries it
     torso: [0.75, 1.6], tilt: 0.12, hips: [-0.75, -0.55, 0.36], shoulders: [0.7, 0.36, 0.74], upper: 0.55, lower: 0.52,
-    armUpper: 1.05, armLower: 1.0, armBend: -1, legBend: -1, neck: [11 * VOXEL, 2 * VOXEL], head: 5 * VOXEL, jaw: [VOXEL, -2 * VOXEL],
+    armUpper: 1.05, armLower: 1.0, armBend: -1, legBend: -1, neck: [11 * UNIT, 2 * UNIT], head: 5 * UNIT, jaw: [UNIT, -2 * UNIT],
     stride: 0.85, crouch: 0.68,
     build(b, noise) {
       // a block of sandstone: crisp, a little chipped at the edges, strata by height (yOff: the part's height above the ground)
       const block = (S, yOff, cx, cy, cz, hx, hy, hz, r, seed, tone = 1) =>
-        S.add(rough(box(cx, cy, cz, hx, hy, hz, r), noise, 0.012, 9, seed), sandstone(noise, yOff, cy + hy, tone));
-      // a line of light cut into a face of a block (zf: the face's z): carved one cube deep, glowing in the cube behind
+        S.add(rough(box(cx, cy, cz, hx, hy, hz, r * 0.6), noise, 0.007, 6, seed), sandstone(noise, yOff, cy + hy, tone)); // crisp edges: narrow seams
+      // a line of light cut into a face of a block (zf: the face's z): a shallow groove, glowing along it
       const vein = (S, x0, y0, x1, y1, zf) => {
-        const s = Math.sign(zf), lo = (a, k) => (s > 0 ? [zf - a * VOXEL, zf - k * VOXEL] : [zf + k * VOXEL, zf + a * VOXEL]);
-        S.carve(line(x0, y0, x1, y1, 0.045, ...lo(1, -1.5)));
-        S.recolor(line(x0, y0, x1, y1, 0.06, ...lo(2, 1)), lightPaint, 'glow');
+        const s = Math.sign(zf), span = (inner, outer) => (s > 0 ? [zf - inner, zf + outer] : [zf - outer, zf + inner]);
+        S.carve(line(x0, y0, x1, y1, 0.045, ...span(0.016, 0.12)));
+        S.recolor(line(x0, y0, x1, y1, 0.026, ...span(0.07, 0.12)), lightPaint, 'glow');
       };
+      // the light inside: mottled like embers (the glow follows the value), so it reads as light, not paint
+      const ember = (x, y, z) => { const v = 0.42 + 0.58 * smooth01(-0.35, 0.65, noise.noise3(x * 5.5 + 7, y * 5.5, z * 5.5)); return [v, v, v]; };
       // ---- torso (origin 1.6 above the ground); a glowing core first, then blocks with seams of light between them
       const T = b.sculpt('torso'), ty = b.torso[1];
-      T.add(ball(0.25, 0.1, 0, 0.78, 0.36, 0.4), lightPaint, 'glow');
-      T.add(ball(-0.72, -0.12, 0, 0.3, 0.2, 0.3), lightPaint, 'glow');
+      T.add(ball(0.25, 0.1, 0, 0.78, 0.36, 0.4), ember, 'glow');
+      T.add(ball(-0.72, -0.12, 0, 0.3, 0.2, 0.3), ember, 'glow');
       block(T, ty, -0.74, -0.14, 0, 0.25, 0.24, 0.38, 0.06, 1, 0.92); // pelvis
       block(T, ty, -0.2, 0.0, 0, 0.24, 0.3, 0.44, 0.06, 2, 0.96); // waist
       block(T, ty, 0.6, 0.3, 0, 0.5, 0.21, 0.62, 0.06, 3, 1.02); // the yoke across the shoulders
@@ -138,15 +164,20 @@ const BUILDS = {
       }
       // the heart-stone: a diamond opening in the chest with the light behind it
       T.carve(move(box(0, 0, 0, 0.09, 0.09, 0.075), { x: 1.08, y: -0.14, rz: Math.PI / 4 }));
-      T.add(ball(1.0, -0.14, 0, 0.08, 0.1, 0.08), lightPaint, 'glow');
-      // a saguaro on the back of the hump (the near side), a flower on top, pebbles at its foot
-      const S0 = 1, K0 = 2, J0 = Math.ceil(0.73 / VOXEL);
-      for (let j = 0; j < 6; j++) for (const di of [0, 1]) for (const dk of [0, 1]) T.set(S0 + di, J0 + j, K0 + dk, dk ? 0x5b8f45 : 0x4a7a38);
-      for (const [di, dj] of [[-1, 2], [-2, 2], [-2, 3], [-2, 4], [2, 3], [3, 3], [3, 4]]) T.set(S0 + di, J0 + dj, K0 + 1, 0x4f8340);
-      T.set(S0, J0 + 6, K0 + 1, 0xe8607e);
-      T.set(S0 + 1, J0 + 6, K0, 0xf28aa0);
-      T.set(S0 - 1, J0, K0 + 1, 0x9a8268);
-      T.set(S0 + 2, J0, K0 + 1, 0x8a7058);
+      T.add(ball(1.0, -0.14, 0, 0.08, 0.1, 0.08), ember, 'glow');
+      // a saguaro on the back of the hump (the near side): a ribbed trunk with two arms, flowers on top, pebbles at its foot
+      const gx = 0.15, gz = 0.23;
+      const ribs = (x, y, z, d, h) => mixHex(0x3c6a2f, 0x5b8f45, 0.5 + 0.5 * Math.cos(Math.atan2(z - gz, x - gx) * 8) - 0.25 * (1 - smooth01(0.75, 1.0, y)) + 0.08 * h);
+      const armPaint = (x, y, z, d, h) => mixHex(0x426f33, 0x5b8f45, 0.45 + 0.3 * h);
+      T.add(capsule(gx, 0.7, gz, gx, 1.17, gz, 0.068, 0.058), ribs);
+      T.add(capsule(gx - 0.03, 0.93, gz, -0.04, 0.93, gz, 0.042), armPaint);
+      T.add(capsule(-0.04, 0.93, gz, -0.04, 1.08, gz, 0.042, 0.036), armPaint);
+      T.add(capsule(gx + 0.03, 1.0, gz, 0.32, 1.0, gz, 0.042), armPaint);
+      T.add(capsule(0.32, 1.0, gz, 0.32, 1.11, gz, 0.042, 0.036), armPaint);
+      T.add(ball(gx - 0.02, 1.225, gz + 0.025, 0.04, 0.028, 0.04), 0xe8607e);
+      T.add(ball(gx + 0.035, 1.215, gz - 0.02, 0.034, 0.025, 0.034), 0xf28aa0);
+      T.add(ball(gx - 0.11, 0.75, gz + 0.07, 0.045, 0.032, 0.045), 0x9a8268);
+      T.add(ball(gx + 0.13, 0.75, gz + 0.06, 0.04, 0.03, 0.04), 0x8a7058);
       // ---- neck: a block hidden in the collar
       const N = b.sculpt('neck'), ny = ty + b.neck[1];
       block(N, ny, 0.02, 0.0, 0, 0.3, 0.2, 0.2, 0.05, 20, 0.8);
@@ -166,18 +197,18 @@ const BUILDS = {
       b.mouth.set(0.5, -0.06, 0);
       // ---- arms: a shoulder block, an upper arm, light at the elbow, a thick forearm and a huge fist with knuckles
       const AU = b.sculpt('armUpper'), AL = b.sculpt('armLower'), sy = ty + b.shoulders[1];
-      AU.add(ball(0, -0.3, 0, 0.13), lightPaint, 'glow');
+      AU.add(ball(0, -0.3, 0, 0.13), ember, 'glow');
       block(AU, sy, 0, -0.06, 0, 0.22, 0.22, 0.2, 0.05, 40, 0.98);
       block(AU, sy, 0, -0.68, 0, 0.19, 0.33, 0.19, 0.05, 41, 0.92);
       const ey = sy - b.armUpper;
-      AL.add(ball(0, 0.02, 0, 0.14), lightPaint, 'glow');
+      AL.add(ball(0, 0.02, 0, 0.14), ember, 'glow');
       block(AL, ey, 0, -0.42, 0, 0.22, 0.3, 0.22, 0.05, 42, 0.9);
       block(AL, ey, 0.05, -0.88, 0, 0.27, 0.14, 0.25, 0.05, 43, 0.82);
-      for (const z of [-0.08, 0.08]) AL.carve(box(0.32, -0.88, z, 0.05, 0.15, 0.02));
+      for (const z of [-0.08, 0.08]) AL.carve(box(0.33, -0.88, z, 0.05, 0.15, 0.026, 0.01)); // knuckles
       // ---- legs: short and thick on flat stone feet, light in the knees
       const LU = b.sculpt('legUpper'), LL = b.sculpt('legLower'), hy0 = ty + b.hips[1];
       block(LU, hy0, 0, -0.22, 0, 0.21, 0.29, 0.21, 0.05, 50, 0.9);
-      LL.add(ball(0, 0.02, 0, 0.12), lightPaint, 'glow');
+      LL.add(ball(0, 0.02, 0, 0.12), ember, 'glow');
       block(LL, hy0 - b.upper, 0, -0.23, 0, 0.16, 0.2, 0.16, 0.04, 51, 0.86);
       block(LL, hy0 - b.upper, 0.08, -0.46, 0, 0.25, 0.075, 0.2, 0.03, 52, 0.8);
     },
@@ -188,27 +219,29 @@ const BUILDS = {
   // thick armoured neck; a heavy wedge head with a dark beak and a crystal horn; stout legs under a low skirt; a
   // tail club that is itself a cracked geode. Ducking, it hunkers down under its shell.
   geode: {
-    voxel: true, attackPose: 'brace', glowGain: 0.85,
+    sculpt: true, attackPose: 'brace', glowGain: 0.85,
     torso: [0.6, 1.4], hips: [-0.45, -0.34, 0.44], shoulders: [0.62, -0.34, 0.44], upper: 0.55, lower: 0.53,
-    neck: [0.84, 0.46], neckUp: 0.22, head: 7 * VOXEL, jaw: [VOXEL, -2 * VOXEL], stride: 0.8, crouch: 0.62,
+    neck: [0.84, 0.46], neckUp: 0.22, head: 7 * UNIT, jaw: [UNIT, -2 * UNIT], stride: 0.8, crouch: 0.62,
     build(b, noise) {
       const T = b.sculpt('torso');
       const rock = shellPaint(noise);
       // ---- the shell: a dome cut flat underneath, in armoured bands with a groove between each
-      const dome = rough(ball(-0.05, -0.04, 0, 1.0, 0.66, 0.78), noise, 0.014, 4, 60);
+      const dome = rough(ball(-0.05, -0.04, 0, 1.0, 0.66, 0.78), noise, 0.01, 4, 60);
       const top = (x) => -0.04 + 0.66 * Math.sqrt(Math.max(0, 1 - ((x + 0.05) / 1.0) ** 2));
       T.add(inter(dome, box(0, 0.2, 0, 1.12, 0.62, 0.84)), rock);
       // the hood: the shell's front edge reaching forward over the neck
       T.add(move(rough(box(0, 0, 0, 0.22, 0.09, 0.4, 0.05), noise, 0.012, 6, 63), { x: 0.84, y: 0.5, rz: -0.38 }), rock);
-      for (let xb = -0.88; xb < 0.85; xb += 0.27) T.carve(inter(box(xb, 0.25, 0, VOXEL * 0.45, 0.6, 0.85), skin(dome, VOXEL * 1.05)));
-      T.add(rough(ball(-0.05, -0.38, 0, 1.08, 0.17, 0.84), noise, 0.02, 6, 61), (x, y, z, d, h) => mixHex(ROCK.dark, ROCK.base, (y + 0.48) / 0.22 + 0.15 * h));
+      // grooves between the bands: wide and shallow (shellPaint darkens their floors)
+      for (let xb = -0.88; xb < 0.85; xb += 0.27) T.carve(inter(box(xb, 0.25, 0, 0.042, 0.6, 0.85, 0.03), skin(dome, 0.035)));
+      T.add(rough(ball(-0.05, -0.38, 0, 1.08, 0.17, 0.84), noise, 0.014, 6, 61), (x, y, z, d, h) => mixHex(ROCK.dark, ROCK.base, (y + 0.48) / 0.22 + 0.15 * h));
       T.add(box(-0.05, -0.48, 0, 0.84, 0.07, 0.52), ROCK.crevice); // the belly between the legs
       // ---- the split: a jagged crack along the spine, lined with agate, floored and crowned with crystals
       const cz = (x) => 0.03 * Math.sin(x * 7 + 1);
       const cw = (x) => { const t = (x + 0.78) / 1.5; return t <= 0 || t >= 1 ? -1 : 0.05 + 0.12 * Math.sin(Math.PI * t) + 0.02 * Math.sin(x * 19 + 1); };
       const crack = { d(x, y, z) { const w = cw(x); return w < 0 ? 1 : Math.max(Math.abs(z - cz(x)) - w, top(x) - 0.36 - y); }, box: [-0.8, -0.6, -0.3, 0.74, 0.8, 0.3] };
       T.carve(crack);
-      T.recolor(thicken(crack, VOXEL * 1.6), (x, y, z, d) => (d < -VOXEL * 0.7 ? 0xe8e2d6 : 0x8a9bb0)); // white rind, then a blue agate band
+      // the split's walls in a geode's layers, by depth below the shell's surface: grey rock, a blue agate band, a white rind
+      T.recolor(thicken(crack, 0.04), (x, y, z) => { const depth = -dome.d(x, y, z); return depth < 0.05 ? null : depth < 0.11 ? 0x8a9bb0 : 0xe8e2d6; });
       T.add({ d: (x, y, z) => Math.max(crack.d(x, y, z), y - (top(x) - 0.25)), box: crack.box }, (x, y, z, d, h) => [0.45 + 0.25 * h, 0.45 + 0.25 * h, 0.45 + 0.25 * h], 'glow');
       // the crown: three big crystals in the middle, smaller ones fanned out toward the ends
       const big = (x, dz, lean, r, len, turn) => { const cr = crystal(x, top(x) - 0.3, cz(x) + dz, lean, 1, dz * 3.2, r, len, r * 1.5, turn); T.add(cr, crystalPaint(cr), 'glow'); };
@@ -225,17 +258,17 @@ const BUILDS = {
       T.add(rough(ball(-1.44, -0.35, 0, 0.19, 0.17, 0.19), noise, 0.03, 6, 62), rock);
       const clubCrack = box(-1.45, -0.22, 0, 0.11, 0.08, 0.04);
       T.carve(clubCrack);
-      T.recolor(thicken(clubCrack, VOXEL), 0xe8e2d6);
+      T.recolor(thicken(clubCrack, UNIT), 0xe8e2d6);
       for (const [dx, lean] of [[-0.05, -0.3], [0.05, 0.3]]) { const cr = crystal(-1.45 + dx, -0.3, 0, lean, 1, 0, 0.05, 0.07, 0.07, dx * 20); T.add(cr, crystalPaint(cr), 'glow'); }
       // ---- neck: short and thick, in armoured rings, coming out from under the hood
       const N = b.sculpt('neck');
-      N.add(capsule(-0.36, 0, 0, 0.46, 0, 0, 0.25, 0.21), (x, y, z, d, h) => mixHex(Math.floor((x + 0.3) / (2 * VOXEL)) % 2 ? ROCK.base : ROCK.dark, ROCK.light, y > 0.1 ? 0.3 : 0));
+      N.add(capsule(-0.36, 0, 0, 0.46, 0, 0, 0.25, 0.21), (x, y, z, d, h) => _ringed((x + 0.3) / (2 * UNIT), ROCK.base, ROCK.mid, h).lerp(_tc.setHex(ROCK.light), y > 0.1 ? 0.25 : 0));
       // ---- head: a heavy wedge with a brow plate, a dark hooked beak, glowing eyes on its sides and a crystal horn
       const H = b.sculpt('head');
-      H.add(rough(box(0.04, 0.04, 0, 0.22, 0.18, 0.22, 0.06), noise, 0.015, 6, 70), rock);
-      H.add(rough(box(0.36, -0.02, 0, 0.22, 0.13, 0.17, 0.05), noise, 0.015, 6, 71), rock);
-      H.add(rough(box(0.16, 0.21, 0, 0.24, 0.06, 0.24, 0.03), noise, 0.015, 7, 72), ROCK.dark);
-      for (const s of [1, -1]) H.add(box(0.06, -0.03, s * 0.21, 0.13, 0.11, 0.04, 0.02), ROCK.dark);
+      H.add(rough(box(0.04, 0.04, 0, 0.22, 0.18, 0.22, 0.06), noise, 0.01, 6, 70), rock);
+      H.blend(rough(box(0.36, -0.02, 0, 0.22, 0.13, 0.17, 0.05), noise, 0.01, 6, 71), rock, 0.12); // the snout, melted into the skull
+      H.add(rough(box(0.16, 0.21, 0, 0.24, 0.06, 0.24, 0.03), noise, 0.01, 7, 72), ROCK.dark);
+      for (const s of [1, -1]) H.blend(box(0.06, -0.03, s * 0.21, 0.13, 0.11, 0.04, 0.03), ROCK.dark, 0.05); // cheek plates
       H.recolor(box(0.55, -0.02, 0, 0.05, 0.15, 0.18), BEAK);
       H.add(box(0.6, -0.11, 0, 0.05, 0.06, 0.09), BEAK);
       H.add(box(0.3, -0.12, 0, 0.17, 0.03, 0.13), 0x1c1820); // inside the mouth
@@ -251,20 +284,20 @@ const BUILDS = {
       b.mouth.set(0.56, -0.07, 0);
       // ---- legs: stout banded pillars on round pads with pale toenails
       const LU = b.sculpt('legUpper'), LL = b.sculpt('legLower');
-      const ring = (a, c) => (x, y, z, d, h) => mixHex(Math.floor(-y / (2 * VOXEL)) % 2 ? a : c, ROCK.crevice, 0.1 * h);
-      LU.add(capsule(0, 0.08, 0, 0, -0.5, 0, 0.24, 0.21), ring(ROCK.base, ROCK.dark));
-      LL.add(capsule(0, 0.02, 0, 0, -0.42, 0, 0.21, 0.23), ring(ROCK.dark, ROCK.base));
+      const ring = (a, c) => (x, y, z, d, h) => _ringed(-y / (2 * UNIT), a, c, h);
+      LU.add(capsule(0, 0.08, 0, 0, -0.5, 0, 0.24, 0.21), ring(ROCK.base, ROCK.mid));
+      LL.add(capsule(0, 0.02, 0, 0, -0.42, 0, 0.21, 0.23), ring(ROCK.mid, ROCK.base));
       LL.add(rough(box(0.03, -0.48, 0, 0.26, 0.06, 0.25, 0.04), noise, 0.012, 8, 80), ROCK.dark);
       for (const z of [-0.12, 0, 0.12]) LL.add(box(0.26, -0.49, z, 0.05, 0.045, 0.04), 0xd6cdbd);
     },
   },
 };
 
-// ---- voxel paints (colours are sRGB hex; the cubes store them linear)
+// ---- sculpt paints (colours are sRGB hex; vertices store them linear)
 
 const _sc = new THREE.Color(), _tc = new THREE.Color();
 const smooth01 = (a, b, x) => THREE.MathUtils.smoothstep(x, a, b);
-/** The Dune Golem's sandstone strata: one colour per cube row, so its blocks read as layered stone. */
+/** The Dune Golem's sandstone strata: one colour per band (UNIT tall), so its blocks read as layered stone. */
 const SANDSTONE = [0xa8653a, 0xa8653a, 0xa8653a, 0xbc7a4a, 0xbc7a4a, 0xbc7a4a, 0xa8653a, 0xa8653a, 0x94552f, 0x94552f];
 const RUST_BAND = 0x84402a; // one row in 13
 const SUN_EDGE = 0xd99a64;
@@ -275,20 +308,28 @@ const SUN_EDGE = 0xd99a64;
 function sandstone(noise, yOff, top = Infinity, tone = 1) {
   return (x, y, z, d) => {
     const by = y + yOff;
-    const row = Math.floor(by / VOXEL + 0.6 * noise.noise3(x * 1.7 + 3, 0.5, z * 1.7));
+    const row = Math.floor(by / UNIT + 0.6 * noise.noise3(x * 1.7 + 3, 0.5, z * 1.7));
     _sc.setHex(((row % 13) + 13) % 13 === 6 ? RUST_BAND : SANDSTONE[((row % SANDSTONE.length) + SANDSTONE.length) % SANDSTONE.length]);
-    if (d > -VOXEL * 1.2 && y > top - VOXEL * 1.2) _sc.lerp(_tc.setHex(SUN_EDGE), 0.4);
+    if (d > -UNIT * 1.2 && y > top - UNIT * 1.2) _sc.lerp(_tc.setHex(SUN_EDGE), 0.4);
     return _sc.multiplyScalar(tone * (0.8 + 0.2 * smooth01(0.8, 2.1, by)) * (1 + 0.04 * noise.noise3(x * 3.1, y * 3.1, z * 3.1)));
   };
 }
-/** Glowing cubes: a value ramp only (the look's glow colour is the hue), a little uneven. */
+/** Glowing stone and light: a value ramp only (the look's glow colour is the hue), a little uneven. */
 const lightPaint = (x, y, z, d, h) => { const v = 0.82 + 0.18 * h; return [v, v, v]; };
 /** Geode's rock: cool greys in alternating bands, darker toward the rim. */
-const ROCK = { crevice: 0x2e2b33, dark: 0x4b4752, base: 0x6b6772, light: 0x8b8693 };
+const ROCK = { crevice: 0x2e2b33, dark: 0x4b4752, mid: 0x5b5762, base: 0x6b6772, light: 0x8b8693 };
 const BEAK = 0x2f2a33;
+/** Armour rings along u (one ring per unit of u): alternating a and c, a thin dark seam between rings, into _sc. */
+function _ringed(u, a, c, h) {
+  const n = Math.floor(u), f = u - n;
+  const seam = 1 - smooth01(0.02, 0.14, Math.min(f, 1 - f));
+  return _sc.setHex((n & 1) ? a : c).lerp(_tc.setHex(ROCK.crevice), 0.5 * seam + 0.08 * h);
+}
+/** The shell's bands, one between each pair of grooves (at x = -0.88 + 0.27 n), the groove floors dark. */
 function shellPaint(noise) {
   return (x, y, z, d, h) => {
-    _sc.setHex(Math.floor((x + 1.0) / 0.27) % 2 ? ROCK.base : ROCK.light);
+    const u = (x + 0.88) / 0.27, groove = Math.abs(u - Math.round(u)) * 0.27;
+    _sc.setHex(Math.floor(u) & 1 ? ROCK.base : ROCK.light).lerp(_tc.setHex(ROCK.crevice), 0.5 * (1 - smooth01(0.03, 0.095, groove)));
     return _sc.multiplyScalar((0.8 + 0.2 * smooth01(-0.42, 0.45, y)) * (1 + 0.08 * noise.noise3(x * 2.3, y * 2.3, z * 2.3)));
   };
 }
@@ -401,18 +442,36 @@ export class Beast {
   }
 
   _materials(tex) {
-    const vox = !!this.b.voxel;
-    // cubes carry their own colours and shading (no scale grain: it would smear across the flat faces)
+    const sculpt = !!this.b.sculpt;
+    // sculpted stone carries its own colours and shading (no scale grain: a fine grain of stone instead, below)
     this.hideMat = new THREE.MeshStandardMaterial({
-      vertexColors: true, roughness: 0.92, metalness: 0, normalMap: vox ? null : tex?.normalMap || null, normalScale: new THREE.Vector2(0.35, 0.35),
+      vertexColors: true, roughness: 0.92, metalness: 0, normalMap: sculpt ? null : tex?.normalMap || null, normalScale: new THREE.Vector2(0.35, 0.35),
     });
-    this.plateMat = new THREE.MeshStandardMaterial({ vertexColors: vox, color: 0xd8c8a4, emissive: this.glowColor.clone(), emissiveIntensity: 0.5, roughness: vox ? 0.35 : 0.55 });
-    if (vox) {
-      // glowing cubes glow by their value ramp too: crystals dim at the root, bright at the tip
+    this.plateMat = new THREE.MeshStandardMaterial({ vertexColors: sculpt, color: 0xd8c8a4, emissive: this.glowColor.clone(), emissiveIntensity: 0.5, roughness: sculpt ? 0.35 : 0.55 });
+    if (sculpt) {
+      // glowing solids glow by their value ramp too: crystals dim at the root, bright at the tip
       this.plateMat.onBeforeCompile = (sh) => {
         sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance *= vColor;');
       };
-      this.plateMat.customProgramCacheKey = () => 'voxel-glow';
+      this.plateMat.customProgramCacheKey = () => 'sculpt-glow';
+      // the hide: light in its painted veins (a per-vertex weight, in the plates' glow colour and strength), and a
+      // fine grain of stone bumped into the normal, so the smooth surfaces read as rock rather than clay
+      // (glowing spots take the glowing solids' base colour too, so a vein reads as light, not paint)
+      this.hideGlow = { color: { value: this.plateMat.emissive }, gain: { value: 0.5 }, albedo: { value: this.plateMat.color } };
+      this.hideMat.onBeforeCompile = (sh) => {
+        sh.uniforms.uGlowColor = this.hideGlow.color;
+        sh.uniforms.uGlowGain = this.hideGlow.gain;
+        sh.uniforms.uGlowAlbedo = this.hideGlow.albedo;
+        sh.vertexShader = sh.vertexShader
+          .replace('#include <common>', '#include <common>\nattribute float glow;\nvarying float vGlow;\nvarying vec3 vObj;')
+          .replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvGlow = glow;\n\tvObj = position;');
+        sh.fragmentShader = sh.fragmentShader
+          .replace('#include <common>', '#include <common>\nuniform vec3 uGlowColor;\nuniform float uGlowGain;\nuniform vec3 uGlowAlbedo;\nvarying float vGlow;\nvarying vec3 vObj;\n' + STONE_GRAIN)
+          .replace('#include <color_fragment>', '#include <color_fragment>\n\tdiffuseColor.rgb = mix(diffuseColor.rgb, uGlowAlbedo, vGlow);')
+          .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n\tnormal = stoneGrain(normal, vObj, faceDirection);')
+          .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += uGlowColor * uGlowGain * vGlow;');
+      };
+      this.hideMat.customProgramCacheKey = () => 'sculpt-hide';
     }
     this.eyeMat = new THREE.MeshStandardMaterial({ color: 0x140a00, emissive: this.eyeColor.clone(), emissiveIntensity: 2.2, roughness: 0.2 });
   }
@@ -460,8 +519,8 @@ export class Beast {
     return {
       ...b,
       mouth: this.mouth.position,
-      // voxel builds: the cubes of a part (torso, neck, head, jaw, armUpper, armLower, legUpper, legLower)
-      sculpt: (part) => (parts.sculpts[part] ||= new Sculpt(VOXEL)),
+      // sculpted builds: the shapes of a part (torso, neck, head, jaw, armUpper, armLower, legUpper, legLower)
+      sculpt: (part) => (parts.sculpts[part] ||= new Sculpt()),
       addTorso: (g, x, y, z = 0) => parts.torso.push(g.translate(x, y, z)),
       addPlate: (g, x, y, z = 0) => parts.plate.push(g.translate(x, y, z)),
       addNeck: (g, x, y, z = 0) => parts.neck.push(g.translate(x, y, z)),
@@ -483,7 +542,7 @@ export class Beast {
       parent.add(m);
       return m;
     };
-    if (this.b.voxel) { this._finishVoxels(p.sculpts); delete this._parts; return; }
+    if (this.b.sculpt) { this._finishSculpts(p.sculpts); delete this._parts; return; }
     mesh(p.torso, this.hideMat, this.torso);
     mesh(p.plate, this.plateMat, this.torso);
     mesh(p.neck, this.hideMat, this.neck);
@@ -499,10 +558,12 @@ export class Beast {
     delete this._parts;
   }
 
-  /** Turns each part's cubes into meshes: the hide, the glowing cubes and the eyes, on the part's group. */
-  _finishVoxels(sculpts) {
-    const geos = {};
-    for (const [name, s] of Object.entries(sculpts)) geos[name] = s.mesh();
+  /** Meshes each part's sculpt (finer on Very High) and puts the hide, the glowing solids and the eyes on the part's group. */
+  _finishSculpts(sculpts) {
+    const geos = {}, t0 = performance.now();
+    const cell = this.detail === 'hd' ? 0.032 : 0.04;
+    for (const [name, s] of Object.entries(sculpts)) geos[name] = s.mesh({ cell });
+    this.buildMs = Math.round(performance.now() - t0);
     const attach = (g, parent) => {
       if (!g) return;
       for (const [geo, mat, shadow] of [[g.hide, this.hideMat, true], [g.glow, this.plateMat, true], [g.eye, this.eyeMat, false]]) {
@@ -522,17 +583,20 @@ export class Beast {
       attach(arm ? geos.armUpper : geos.legUpper, L.hip);
       attach(arm ? geos.armLower : geos.legLower, L.knee);
     }
-    this.voxelFaces = Object.values(geos).reduce((n, g) => n + ['hide', 'glow', 'eye'].reduce((k, t) => k + (g[t] ? g[t].index.count / 6 : 0), 0), 0);
+    // triangles drawn: each leg part's meshes are drawn twice (both sides)
+    const legs = ['armUpper', 'armLower', 'legUpper', 'legLower'];
+    this.sculptTris = Object.entries(geos).reduce((n, [name, g]) => n + g.tris * (legs.includes(name) ? 2 : 1), 0);
   }
 
   setGlow(base, waveAmp) {
-    // glowGain: voxel builds whose light is in thin seams need more of it to read in daylight
-    this.plateMat.emissiveIntensity = Math.min(this.b.voxel ? 4 : Infinity, (0.25 + 0.9 * base + 0.25 * (waveAmp || 0)) * (this.b.glowGain || 1));
+    // glowGain: sculpted builds whose light is in thin seams need more of it to read in daylight
+    this.plateMat.emissiveIntensity = Math.min(this.b.sculpt ? 4 : Infinity, (0.25 + 0.9 * base + 0.25 * (waveAmp || 0)) * (this.b.glowGain || 1));
+    if (this.hideGlow) this.hideGlow.gain.value = this.plateMat.emissiveIntensity;
   }
 
   setRage(k) {
     this.plateMat.emissive.copy(this.glowColor).lerp(RAGE, k);
-    this.plateMat.color.copy(this.plateTint).multiplyScalar(0.85 * (1 - 0.7 * k));
+    this.plateMat.color.copy(this.plateTint).multiplyScalar((this.b.glowAlbedo ?? 0.85) * (1 - 0.7 * k));
     this.eyeMat.emissive.copy(this.eyeColor).lerp(RAGE, k);
   }
 

@@ -11,6 +11,10 @@ Plan and notes for R2. Built on branch `monsters-v2`; now merged into `game-100x
   node_modules junction with `cmd /c rmdir` first).
 - The sections below are the hand-off as it was written before the merge: kept for the design notes, the
   test commands and the tools.
+- **Superseded look (R3, 2026-12-11):** after v52 the owner said "I just dont like the geode and sand to be pixelated".
+  The designs below stay, but the two monsters are no longer cubes: `src/entities/SculptArt.js` (which replaced
+  `VoxelArt.js`) meshes the same shape recipes as smooth surfaces, and the attacks throw rock chunks and faceted
+  crystals instead of cubes. See ROADMAP row R3.
 
 ## What the owner asked (11.12.2026)
 
