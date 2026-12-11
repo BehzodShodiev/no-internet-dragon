@@ -40,6 +40,7 @@ import { Environment } from '../world/Environment.js';
 import { Scenery } from '../world/Scenery.js';
 import { Particles, BreathBeam, Footprints } from '../world/Particles.js';
 import { Teeth } from '../world/Teeth.js';
+import { AttackKit, Tornado, Volley, Stampede, Swarm, Storm } from '../world/Attacks.js';
 import { Shards } from '../world/Shards.js';
 import { ContactShadows } from '../world/ContactShadows.js';
 import { runAOQueue } from '../gfx/ao.js';
@@ -437,6 +438,7 @@ export class Game {
     for (const b of this.sideBeams) b.setColors(this.skin.beam);
     this.shards.setColor(this.skin.spark);
     this.teeth?.setStyle(this.skin.model);
+    this.attacks?.[this.monster.attack]?.setSkin(this.skin);
     // the breath's own colour (its sheath, normalised): scorch marks and the impact light use it
     const [r, g, b] = this.skin.beam[0], m = Math.max(r, g, b);
     (this.breathColor ||= new THREE.Color()).setRGB(r / m, g / m, b / m);
@@ -469,6 +471,8 @@ export class Game {
     const d = (this.dragons[m.id] = m.model === 'moth' ? new Moth(this.modelDetail || 'std') : m.model === 'stormwing' ? new StormWing(this.modelDetail || 'std') : m.model === 'beast' ? new Beast(this.tex.scales, m.variant, this.modelDetail || 'std') : new Dragon(this.tex.scales, m.variant, this.modelDetail || 'std'));
     d.onFootstep = (leg, fx) => this._footstep(leg, fx);
     d.onWingbeat = (k) => this._wingbeat(k);
+    // Ramhead's stampede is a herd made of its own body
+    if (m.attack === 'stampede' && d.ghostGeometry) this.attacks.stampede.setBody(d.ghostGeometry());
     d.group.visible = false;
     this.scene.add(d.group);
     return d;
@@ -743,6 +747,14 @@ export class Game {
     scene.add(this.beam.mesh, this.beam.light);
     this.teeth = new Teeth(scene); // the Rex's Tooth Quake
     this.shards = new Shards(200); // thrown off by the Kaiju's prism beam
+    // the other monsters' own attacks in place of the beam (Monsters.js `attack`; Attacks.js): same hits, their own look
+    const kit = new AttackKit({
+      scene, dust: this.dust, sparks: this.sparks, shards: this.shards, blasts: this.blasts, debris: this.debris,
+      light: this.beam.light, // the breath's own light: idle while these attacks fire, so a lightning strike can borrow it
+      flash: (k) => { this.flash = Math.max(this.flash, k); this.flashColor.copy(this.breathColor); },
+    });
+    this.attacks = { tornado: new Tornado(kit), volley: new Volley(kit), stampede: new Stampede(kit), swarm: new Swarm(kit), storm: new Storm(kit) };
+    this._atk = { el: 0, len: 0, amt: 0, front: 0, origin: new THREE.Vector3(), mouth: new THREE.Vector3(), speed: 0, time: 0, view: 0 };
     scene.add(this.shards.mesh);
     // the Kaiju's CRYSTAL BURST: a ring of light racing out over the ground
     this.burstRing = new THREE.Mesh(new THREE.RingGeometry(0.82, 1, 56).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({
@@ -1393,6 +1405,7 @@ export class Game {
     this.shards.clear();
     this.footprints.clear();
     this.teeth.clear();
+    for (const k in this.attacks) this.attacks[k].clear();
     this._resetRun();
     this.pace = CFG.startSpeed * this.level.pace;
     this.y = 0;
@@ -1741,6 +1754,12 @@ export class Game {
       this.flashColor.setRGB(0.9, 0.75, 0.5);
       this.rig.shake(0.8);
     }
+    const fx = this.attacks[this.monster.attack];
+    if (fx) {
+      fx.start(this._attackCtx(0, 0, 0));
+      this.flashColor.copy(this.breathColor);
+      if (fx === this.attacks.tornado) this.rig.shake(0.9);
+    }
   }
 
   _smash() {
@@ -1853,6 +1872,25 @@ export class Game {
     this._setChain(this.chain + 2);
     for (let i = 0; i < 18; i++) this.sparks.emit(o.x - 1, 0.8 + Math.random() * 2.4, (Math.random() - 0.5), -3 - Math.random() * 5, Math.random() * 5, (Math.random() - 0.5) * 4, 0.3, 0.25, 0.05, 1.8, 1.3, 0.7, 1, 1.2, 12, 1);
     this._bossHit('parry');
+  }
+
+  /** The breath attack's state for its effect (Attacks.js), in a reused object. */
+  _attackCtx(el, len, amt) {
+    const a = this._atk;
+    this.dragon.getMouthWorld(a.mouth);
+    if (this.dragon.getAttackWorld) this.dragon.getAttackWorld(a.origin); else a.origin.copy(a.mouth);
+    a.el = el; a.len = len; a.amt = amt; a.front = a.mouth.x + len; a.speed = this.speed; a.time = this.time; a.view = this.rig.blend; a.dragon = this.dragon;
+    return a;
+  }
+
+  /** The colour of an obstacle's wreck (the chunks _debris throws: keep the two in step), as a reused colour. */
+  _wreckColor(o) {
+    const c = {
+      tank: 0x6f6448, heli: 0x56603f, ptero: 0x6b4a36, tower: 0x7a5a3c, fuel: 0xd0cbbd, building: 0xc9bba4, car: 0x8a8f96, rock: 0x8a5f45, boulder: 0x8a5f45,
+      jeep: 0x5b6236, tree: 0x5e4632, thornpod: 0x5e5a24, vinepod: 0xc4521c, dragonfly: 0x2a8f8a, cactusS: 0x4f7a3a, cactusL: 0x4f7a3a,
+      icespike: 0xbfe6ff, pine: 0x24412f, snowball: 0xf2f6fc, snowowl: 0x6c7484,
+    }[o.type] ?? 0x888888;
+    return (this._wreck ||= new THREE.Color()).setHex(c);
   }
 
   /** Chunks flying off a broken obstacle, in its own colours. */
@@ -2262,11 +2300,17 @@ export class Game {
     this.rig.shake(0.3 * size);
   }
 
-  _explode(o, points = CFG.killPoints) {
+  /** fx: the attack that destroyed it, when it is not the beam's fire (a tornado tears it up, crystals shatter it). */
+  _explode(o, points = CFG.killPoints, fx = null) {
     this.crystals.release(o.uid);
     // structures stay standing while they collapse: the fireball bursts on the face toward the monster
     const front = o.type === 'building' || o.type === 'tower' ? o.width * 0.5 : 0;
-    this._blast(o.x - front, o.y + 0.8 + front * 0.3, o.type === 'tank' || o.type === 'fuel' || o.type === 'jeep' ? 1.4 : 1, front ? 1 : 0.6);
+    const style = fx?.killStyle;
+    if (!style || style === 'zap') this._blast(o.x - front, o.y + 0.8 + front * 0.3, o.type === 'tank' || o.type === 'fuel' || o.type === 'jeep' ? 1.4 : 1, front ? 1 : 0.6);
+    else if (style === 'crystal') { this.audio.glass(); this.rig.shake(0.12); }
+    else if (style === 'stampede') { this.audio.crunch(1.2); this.rig.shake(0.24); }
+    else if (style === 'swarm') this.audio.explosion(0.3);
+    else { this.audio.explosion(0.55); this.rig.shake(0.18); }
     if (o.type === 'building') this.audio.glass();
     this._debris(o);
     // structures collapse into the ground (Obstacles wrecks): a cloud of dust rolls out from the base
@@ -2664,7 +2708,7 @@ export class Game {
       }
     }
 
-    // the breath (prism beam, fire, wing dust or tooth quake)
+    // the breath: the Kaiju's prism beam, the Hydra's fire, the Rex's tooth quake or another monster's own attack (Attacks.js)
     let breathAmt = 0;
     this.breathGlow = 0;
     if (this.breathT > 0) {
@@ -2675,6 +2719,10 @@ export class Game {
       const len = Math.min(CFG.breathRange, el * 75);
       // the Rex: teeth erupt from the ground up to where the beam would reach (the hits below are the beam's)
       const teeth = this.monster.attack === 'teeth';
+      // the other monsters' own attacks (a sand tornado, a crystal volley, ...): drawn by their effect, hits as the beam's
+      const fx = this.attacks[this.monster.attack];
+      const atk = fx ? this._attackCtx(el, len, breathAmt) : null;
+      if (fx) fx.update(dt, atk);
       if (teeth) {
         this.toothX -= this.speed * dt;
         const front = mouth.x + len;
@@ -2694,7 +2742,7 @@ export class Game {
       const boss = this.boss;
       const aim = boss.active ? Math.min(0.4, Math.max(-0.06, Math.atan2(boss.y - mouth.y, boss.x - mouth.x))) : -0.06;
       const prism = this.monster.beam === 'prism';
-      this.beam.set(mouth, teeth ? 0 : len, prism ? 0.5 + 0.03 * Math.sin(this.time * 25) : 0.55 + 0.15 * Math.sin(this.time * 40), teeth ? 0 : breathAmt, this.time, aim);
+      this.beam.set(mouth, teeth || fx ? 0 : len, prism ? 0.5 + 0.03 * Math.sin(this.time * 25) : 0.55 + 0.15 * Math.sin(this.time * 40), teeth || fx ? 0 : breathAmt, this.time, aim);
       const nSide = this.dragon.getSideMouths(this._sideMouths);
       this.sideBeams.forEach((b, i) => b.set(this._sideMouths[i], i < nSide ? len * 0.85 : 0, 0.4 + 0.1 * Math.sin(this.time * 33 + i),
         i < nSide ? breathAmt : 0, this.time, aim + (i ? 0.05 : -0.05)));
@@ -2709,7 +2757,8 @@ export class Game {
             const top = o.y > 0.5 ? o.y + 0.9 : o.type === 'building' || o.type === 'tower' || o.type === 'tree' || o.type === 'pine' ? 5.5 : 3.2;
             this.teeth.erupt(o.x, o.group?.position.z ?? 0, top, { hold: 0.75 });
           }
-          this._explode(o);
+          if (fx) fx.hit(o, atk, this._wreckColor(o));
+          this._explode(o, CFG.killPoints, fx);
           burned++;
           // CRYSTAL FIELD (Geode): two bonus crystals where it stood
           if (this.monster.trait === 'field') for (const dx of FIELD.drop) this.crystals.add(o.x + dx, 1.0, 0, true);
@@ -2730,6 +2779,7 @@ export class Game {
         if (Math.hypot(b[0] - mouth.x, boss.y - mouth.y) < len) {
           this._bossHit('breath', this.monster.trait === 'flap' ? 2 : 1); // the Hydra's three mouths hit twice as hard
           if (teeth) this.teeth.erupt(b[0], 0, boss.y + 0.6, { hold: 0.9 });
+          if (fx) fx.hitBoss(b[0], boss.y, atk);
         }
       }
       // the prism beam throws off crystal shards along its length
@@ -2740,7 +2790,7 @@ export class Game {
             12 + Math.random() * 10, (Math.random() - 0.4) * 4, (Math.random() - 0.5) * 5, 0.35 + Math.random() * 0.25, 0.9 + Math.random() * 0.7);
         }
       }
-      for (let i = 0; i < (teeth ? 0 : prism ? 2 : 4); i++) {
+      for (let i = 0; i < (teeth || fx ? 0 : prism ? 2 : 4); i++) {
         const d = Math.random() * len;
         this.sparks.emit(
           mouth.x + d * Math.cos(aim), mouth.y + d * Math.sin(aim) + (Math.random() - 0.5) * 0.6, mouth.z + (Math.random() - 0.5) * 0.6,
@@ -2749,7 +2799,7 @@ export class Game {
         );
       }
       // where the beam ends: a splash of sparks, and on the ground dust and a glowing scorch trail
-      if (breathAmt > 0.3 && len > 6 && !teeth) {
+      if (breathAmt > 0.3 && len > 6 && !teeth && !fx) {
         const tx = mouth.x + len * Math.cos(aim), ty = mouth.y + len * Math.sin(aim);
         const ground = ty < 1.0;
         const sy = ground ? 0.1 : ty;
@@ -2986,6 +3036,7 @@ export class Game {
     this.sparks.update(dt, ground);
     this.footprints.update(dt, this.speed);
     this.teeth.update(dt, this.state === 'over' ? 0 : this.speed);
+    for (const k in this.attacks) { const fx = this.attacks[k]; fx.setLight(1 - 0.62 * this.env.nightness); fx.tick(dt, this.state === 'over' ? 0 : this.speed); }
     this.shards.update(dt, this.state === 'over' ? 0 : this.speed);
     if (this.burstT > 0) {
       this.burstT += realDt;

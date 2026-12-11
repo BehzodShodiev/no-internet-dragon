@@ -15,11 +15,11 @@ export const TRAITS = {
     key: 'Press jump again in mid-air for a wing flap: high enough for fuel tanks and pillars. Mind the high flyers.',
     touch: 'Tap again in mid-air for a wing flap: high enough for fuel tanks and pillars. Mind the high flyers.',
   },
-  // the Moth Queen: her wing-dust beam lasts longer and sweeps up every crystal it touches
+  // the Moth Queen: her moon swarm lasts longer and sweeps up every crystal it touches
   scale: {
     name: 'SCALE STORM',
-    key: 'Her wing-dust beam sweeps up every crystal it touches, and lasts longer.',
-    touch: 'Her wing-dust beam sweeps up every crystal it touches, and lasts longer.',
+    key: 'Her Moon Swarm sweeps up every crystal it touches, and lasts longer.',
+    touch: 'Her Moon Swarm sweeps up every crystal it touches, and lasts longer.',
   },
   // Ramhead: the smash is a headbutt that breaks solids too, reaches farther and recovers faster after a miss
   bash: {
@@ -33,11 +33,11 @@ export const TRAITS = {
     key: 'The first hit in each stage turns it to sand instead of ending the run: it re-forms a moment later.',
     touch: 'The first hit in each stage turns it to sand instead of ending the run: it re-forms a moment later.',
   },
-  // Geode: everything its breath burns leaves crystals behind, and its Kaiju Rage pulls crystals from twice as far
+  // Geode: everything its crystal volley shatters leaves crystals behind, and its Kaiju Rage pulls crystals from twice as far
   field: {
     name: 'CRYSTAL FIELD',
-    key: 'Everything its Geode Beam burns leaves two crystals behind, and its Kaiju Rage pulls crystals in from twice as far.',
-    touch: 'Everything its Geode Beam burns leaves two crystals behind, and its Kaiju Rage pulls crystals in from twice as far.',
+    key: 'Everything its Crystal Volley shatters leaves two crystals behind, and its Kaiju Rage pulls crystals in from twice as far.',
+    touch: 'Everything its Crystal Volley shatters leaves two crystals behind, and its Kaiju Rage pulls crystals in from twice as far.',
   },
   // Storm Wing: hold duck in mid-air to dive; the sonic boom on landing shatters what is just ahead
   dive: {

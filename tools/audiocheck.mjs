@@ -62,12 +62,24 @@ const res = await s.evaluate(`(async () => {
   b.missileLaunch(10); b.screech(15); b.cannon(); b.hit(1, 'growl'); b.music.stinger('unlock');
   const wb = await b.ctx.startRendering();
   const worst = measure(wb, 0, 4);
-  return JSON.stringify({ score, worst });
+  // 3) each monster's own attack sound (Attacks.js), the same way: with every other big sound over the loudest music
+  const attacks = [];
+  for (const kind of ['quake', 'dust', 'tornado', 'volley', 'stampede', 'swarm', 'thunder']) {
+    const c = make(4);
+    c.music.level = 4;
+    for (const k in c.music.gains) c.music.gains[k].gain.value = 1;
+    c.music.pending = 'volcano';
+    let v = 0.01;
+    while (v < 3.5) { c.music._playStep(v); v += 60 / 122 / 4; }
+    c.roar(1.6, 1, 'growl'); c.breath(1.3, kind); c.explosion(1.6); c.crunch(1.6); c.glass(); c.screech(15); c.hit(1, 'growl');
+    attacks.push({ kind, ...measure(await c.ctx.startRendering(), 0, 4) });
+  }
+  return JSON.stringify({ score, worst, attacks });
 })()`);
 await s.close();
 await close();
 if (!res || res.__error) { console.log('audio check failed to run:', res?.__error || res); process.exit(1); }
-const { score, worst } = JSON.parse(res);
+const { score, worst, attacks } = JSON.parse(res);
 let fail = 0;
 for (const r of score) {
   const ok = r.peak <= 1.0 && r.rmsDb > -50;
@@ -77,4 +89,9 @@ for (const r of score) {
 const okW = worst.peak <= 1.0;
 if (!okW) fail++;
 console.log(`${okW ? 'pass' : 'FAIL'}  worst case (everything at once) peak ${worst.peak} · rms ${worst.rmsDb} dB`);
+for (const r of attacks) {
+  const ok = r.peak <= 1.0;
+  if (!ok) fail++;
+  console.log(`${ok ? 'pass' : 'FAIL'}  attack ${r.kind.padEnd(8)} with everything peak ${r.peak} · rms ${r.rmsDb} dB`);
+}
 process.exit(fail ? 1 : 0);
