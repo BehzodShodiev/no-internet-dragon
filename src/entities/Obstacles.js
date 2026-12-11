@@ -1057,8 +1057,9 @@ export class Obstacles {
    * A gunship's mine: dropped from (fromX, fromY), it falls for a second (the meteor flow, with the
    * artillery model) onto the track landX units ahead and leaves a crater to jump.
    */
-  spawnMine(fromX, fromY, landX, speed) {
-    const o = this._spawnArtillery();
+  /** kind 'icicle': the Aurora Serpent's icefall (an icicle instead of a shell, the same rules). */
+  spawnMine(fromX, fromY, landX, speed, kind = 'artillery') {
+    const o = kind === 'icicle' ? this._spawnIcicle() : this._spawnArtillery();
     o.mine = true;
     o.x = landX + speed; // where the ground will have carried it in the second it falls
     o.y = 0;

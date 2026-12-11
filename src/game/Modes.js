@@ -3,7 +3,7 @@
 //   ending with its boss), looping faster each time.
 //   BOSS RUSH: every boss back to back, each in its own world and tougher than the last, with the Crystal
 //   Rush between them to refill; the breath starts full and fast kills earn a time bonus.
-// A mode's stages carry their world (1-4; World Tour visits the first three). Entering a stage in another world switches the game's level
+// A mode's stages carry their world (1-5; World Tour visits the first three). Entering a stage in another world switches the game's level
 // settings to that world's (Game._switchWorld), so pace, rules, biome and bosses all follow the world.
 import { LEVELS, STAGE } from './Stages.js';
 
@@ -29,6 +29,7 @@ export const MODES = {
       W(STAGE.volcanoBoss, 3, { bossId: 'gunship' }),
       W(STAGE.volcanoBoss, 3, { bossId: 'stormwing', title: 'WILD STORM WING' }),
       W(STAGE.jungleBoss, 4, { bossId: 'ironhorn', title: 'THE IRONHORN' }),
+      W(STAGE.frostBoss, 5, { bossId: 'serpent', title: 'THE AURORA SERPENT' }),
     ],
   },
 };

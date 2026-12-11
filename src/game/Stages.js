@@ -57,9 +57,9 @@ export const LEVELS = [
   },
   {
     id: 5, name: 'FROSTFALL', short: 'Frost', stars: 3, field: 'l5', biome: 'frost', pace: 1.22, tight: 2, time: 0.585,
-    breath: 0.75, bossCharge: 0.62, rageCrystals: 65, bossMove: 'mines', since: 20801,
+    breath: 0.75, bossCharge: 0.62, rageCrystals: 65, bossMove: 'mines', since: 20801, bosses: ['serpent', 'gunship'],
     stages: [STAGE.snowfield, STAGE.glacier, STAGE.frostBoss],
-    blurb: 'A mountain pass in the snow at dusk, under the northern lights: ice spikes, crevasses and frozen pines.',
+    blurb: 'A mountain pass in the snow at dusk: ice spikes, crevasses, icicles, owls and the Aurora Serpent.',
   },
 ];
 
