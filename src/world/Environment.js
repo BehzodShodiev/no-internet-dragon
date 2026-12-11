@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { mulberry32 } from '../gfx/noise.js';
+import { FOG } from '../gfx/fog.js';
 import { makeCloudTexture, makeMoonTexture } from '../gfx/textures.js';
 
 const smooth = (a, b, x) => {
@@ -495,8 +496,16 @@ export class Environment {
     const density = THREE.MathUtils.lerp(0.0017, 0.002, viewBlend) * (1 + 6 * this.storm);
     // midday is clear air: thinner haze with the sun high (the volcano keeps its smoke)
     const noon = smooth(15, 50, elev) * (1 - volc) * (1 - city) * (1 - jung);
-    this.scene.fog.density = density * (1 + 0.4 * night) * (1 - 0.35 * noon) * (1 + 0.7 * jung);
+    this.scene.fog.density = density * (1 + 0.4 * night) * (1 - 0.35 * noon) * (1 + 1.1 * jung); // the jungle's mist is thick but low (see FOG.height)
     this.noonK = noon;
+    // height fog and sun glow in the haze (gfx/fog.js): mist lies low (lowest in the jungle), and looking toward
+    // the sun the haze takes on its light. Weighted by the biome blend so a world change eases over.
+    const des = Math.max(0, 1 - volc - city - jung);
+    FOG.height[0] = 0.03 * des + 0.015 * city + 0.022 * volc + 0.055 * jung;
+    FOG.height[1] = 1.5 * des + 2 * city + 2 * volc + 0.6 * jung;
+    const glow = useMoon ? 0 : 0.55 * day * (1 - 0.6 * this.storm) * (1 - 0.5 * city) * (1 + 0.6 * jung);
+    FOG.sun[0] = this.light.color.r * glow; FOG.sun[1] = this.light.color.g * glow; FOG.sun[2] = this.light.color.b * glow;
+    FOG.sunDir[0] = this.sunDir.x; FOG.sunDir[1] = this.sunDir.y; FOG.sunDir[2] = this.sunDir.z;
 
     // stars, moon
     this.starMat.uniforms.uOpacity.value = smooth(-4, -11, elev) * (1 - volc);

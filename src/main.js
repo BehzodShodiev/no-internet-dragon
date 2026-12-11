@@ -1,5 +1,6 @@
 import './font.css';
 import './style.css';
+import './gfx/fog.js'; // height fog: patches three's fog chunks before anything else loads
 import { Game } from './game/Game.js';
 
 // Pixel-art monster face (an original design; the favicon, public/icon.svg, is the same face). o: glowing eyes.
