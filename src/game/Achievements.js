@@ -33,6 +33,7 @@ export const ACHIEVEMENTS = [
   run('ironhorn', 'Hornbreaker', 'Down the Ironhorn', (r) => r.ironhorns > 0),
   run('serpent', 'Lights Out', 'Down the Aurora Serpent', (r) => r.serpents > 0),
   run('tidewarden', 'Shell Shock', 'Down the Tidewarden', (r) => r.tidewardens > 0),
+  run('lanternmaw', 'Snuffed Out', 'Down the Lanternmaw', (r) => r.lanternmaws > 0),
   run('x5', 'Combo Master', 'Reach a ×5 combo', (r) => r.bestMult >= 5),
   run('close10', 'Daredevil', 'Make 10 close calls in one run', (r) => r.closeCalls >= 10),
   run('perfect5', 'Precision', 'Land 5 PERFECT smashes in one run', (r) => r.perfects >= 5),

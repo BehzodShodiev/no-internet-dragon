@@ -36,6 +36,8 @@ const SCENES = {
   // Lantern Hollow: midnight, glowing mushrooms everywhere
   'hollow-3d': { level: 6, view: '3d', quality: 'high' },
   'hollow-2d': { level: 6, view: '2d', quality: 'high' },
+  // the Lanternmaw (Lantern Hollow's first boss), breathing at it
+  'hollow-boss-3d': { level: 6, view: '3d', quality: 'high', after: 'g.nextBossScore = 0;', every: 'if (g.boss.state === "fight") { g.charge = 1; g._breath(); }' },
   'desert-swarm-2d': { level: 0, view: '2d', quality: 'high', monster: 'mothra', day: 0.66, every: 'g.charge = 1; g._breath();' },
 };
 const pick = A.scenes ? String(A.scenes).split(',') : Object.keys(SCENES);
