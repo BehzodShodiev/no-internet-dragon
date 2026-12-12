@@ -28,6 +28,9 @@ const SCENES = {
   'phone-medium': { level: 0, view: '3d', quality: 'medium', day: 0.25, screen: { w: 844, h: 390, dpr: 2, mobile: true }, budgetless: true },
   // the monsters' own attacks (Attacks.js), fired every 1.5 s: the heaviest are the Dune Golem's tornado and the Moth Queen's swarm
   'desert-tornado-3d': { level: 0, view: '3d', quality: 'high', monster: 'dunegolem', day: 0.25, every: 'g.charge = 1; g._breath();' },
+  // Saltwind Harbor: the sea, the quay's edge, cranes and ships in the late sun
+  'harbor-3d': { level: 5, view: '3d', quality: 'high' },
+  'harbor-2d': { level: 5, view: '2d', quality: 'high' },
   'desert-swarm-2d': { level: 0, view: '2d', quality: 'high', monster: 'mothra', day: 0.66, every: 'g.charge = 1; g._breath();' },
 };
 const pick = A.scenes ? String(A.scenes).split(',') : Object.keys(SCENES);

@@ -17,6 +17,9 @@ export const STAGE = {
   snowfield: { key: 'snowfield', title: 'FROZEN PASS', length: [330, 270] },
   glacier: { key: 'glacier', title: 'GLACIER RIDGE', length: [420, 360] },
   frostBoss: { key: 'boss', title: 'SUMMIT SHOWDOWN', boss: true },
+  dockside: { key: 'dockside', title: 'DOCKSIDE', length: [330, 270] },
+  yard: { key: 'yard', title: 'CONTAINER YARD', length: [420, 360] },
+  harborBoss: { key: 'boss', title: 'HARBOR SHOWDOWN', boss: true },
 };
 
 /**
@@ -60,6 +63,12 @@ export const LEVELS = [
     breath: 0.75, bossCharge: 0.62, rageCrystals: 65, bossMove: 'mines', since: 20801, bosses: ['serpent', 'gunship'],
     stages: [STAGE.snowfield, STAGE.glacier, STAGE.frostBoss],
     blurb: 'A mountain pass in the snow at dusk: ice spikes, crevasses, icicles, owls and the Aurora Serpent.',
+  },
+  {
+    id: 6, name: 'SALTWIND HARBOR', short: 'Harbor', stars: 2, field: 'l6', biome: 'harbor', pace: 1.15, tight: 1, time: 0.51,
+    breath: 0.8, bossCharge: 0.65, rageCrystals: 60, bossMove: 'volleys', since: 20802,
+    stages: [STAGE.dockside, STAGE.yard, STAGE.harborBoss],
+    blurb: 'An old cargo port in the late-afternoon sun: crates, container stacks, forklifts, crane loads, crabs and gulls.',
   },
 ];
 

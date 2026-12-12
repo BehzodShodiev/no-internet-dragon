@@ -64,6 +64,15 @@ export const PIECES = {
     { id: 'icefall', title: 'ICEFALL', gapK: 1.05, items: [{ type: 'icicle' }, { type: 'icicle' }, { type: 'icicle' }] },
     { id: 'pines', title: 'PINE GATE', gapK: 1.2, items: [{ type: 'pine' }, { type: 'crevasse' }, { type: 'pine' }] },
   ],
+  // Saltwind Harbor: a broken stretch of pier; a wall of containers; crane loads in a row; crabs in threes from loop 2
+  dockside: [
+    { id: 'pier', title: 'BROKEN PIER', gapK: 1, items: [{ type: 'piergap' }, { type: 'piergap' }, { type: 'piergap' }] },
+    { id: 'crabs', title: 'CRAB SCUTTLE', gapK: 1.15, minCycle: 1, items: [{ type: 'crab' }, { type: 'crab' }, { type: 'crab' }] },
+  ],
+  yard: [
+    { id: 'wall', title: 'CONTAINER WALL', gapK: 1.2, items: [{ type: 'stack' }, { type: 'piergap' }, { type: 'stack' }] },
+    { id: 'cranes', title: 'CRANE LINE', gapK: 1.1, items: [{ type: 'hook' }, { type: 'hook' }, { type: 'hook' }] },
+  ],
   inferno: [
     { id: 'gate', title: 'FORTRESS GATE', gapK: 1.2, items: [{ type: 'pillar' }, { type: 'hedgehog' }, { type: 'pillar' }] },
     { ...meteorShower, minCycle: 1 },

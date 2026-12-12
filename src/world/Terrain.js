@@ -16,7 +16,7 @@ const smooth = (a, b, x) => {
 };
 
 // three's tangent-space normal map chunk, with the sand ripples flattened on city ground
-const NORMAL_MAPS = THREE.ShaderChunk.normal_fragment_maps.replace('mapN.xy *= normalScale;', 'mapN.xy *= normalScale * (1.0 - 0.85 * uCity) * (1.0 - 0.75 * uJungle) * (1.0 - 0.6 * uSnow);');
+const NORMAL_MAPS = THREE.ShaderChunk.normal_fragment_maps.replace('mapN.xy *= normalScale;', 'mapN.xy *= normalScale * (1.0 - 0.85 * uCity) * (1.0 - 0.75 * uJungle) * (1.0 - 0.6 * uSnow) * (1.0 - 0.97 * uHarbor);');
 if (NORMAL_MAPS === THREE.ShaderChunk.normal_fragment_maps) console.warn('Terrain: normal map chunk changed; city ground keeps sand ripples');
 
 export class Terrain {
@@ -33,6 +33,7 @@ export class Terrain {
       uCity: { value: 0 }, // 0 = dunes, 1 = Night City: flat ground painted as streets, sidewalks and plazas
       uSnow: { value: 0 }, // Frostfall: snow with blue shadows and glints, a packed trail down the track
       uJungle: { value: 0 }, // Thornwood: moss and leaf litter, with a trail of packed earth down the track
+      uHarbor: { value: 0 }, // Saltwind Harbor: a flat concrete quay, dropping away under the sea past its edge (Harbor.js)
       uNight: { value: 0 }, // street-lamp pools on the sidewalk after dark
       uLampScroll: { value: 0 }, // scroll % 4004, the same phase City's lamps use
       uTime: { value: 0 }, // lava flow
@@ -155,6 +156,7 @@ export class Terrain {
       uniform float uScroll;
       uniform float uNear;
       uniform float uCity;
+      uniform float uHarbor;
       varying float vTH;
       varying vec3 vTW;
       vec3 terrainSample(vec3 wp) {
@@ -171,7 +173,7 @@ export class Terrain {
         /* glsl */ `
         vec3 tWorld = (modelMatrix * vec4(position, 1.0)).xyz;
         vec3 tS = terrainSample(tWorld);
-        float tFlat = 1.0 - uCity; // the city stands on flat ground
+        float tFlat = 1.0 - max(uCity, uHarbor); // the city and the quay stand on flat ground
         vec3 objectNormal = normalize(vec3(-tS.y * tFlat, 1.0, -tS.z * tFlat));
         `
       )
@@ -179,7 +181,7 @@ export class Terrain {
         '#include <begin_vertex>',
         /* glsl */ `
         vec3 transformed = vec3(position);
-        transformed.y += tS.x * tFlat;
+        transformed.y += tS.x * tFlat - uHarbor * 5.0 * (1.0 - smoothstep(-12.0, -9.0, tWorld.z)); // under the water past the quay
         vTH = tS.x * tFlat;
         vTW = tWorld;
         `
@@ -206,6 +208,7 @@ export class Terrain {
         uniform float uCity;
         uniform float uJungle;
         uniform float uSnow;
+        uniform float uHarbor;
         uniform float uNight;
         uniform float uLampScroll;
         uniform float uTime;
@@ -280,6 +283,22 @@ export class Terrain {
             float spath = 1.0 - smoothstep(2.2, 3.6, abs(vTW.z) + sedge);
             vec3 packedC = vec3(0.6, 0.66, 0.76) * (0.9 + 0.15 * s2);
             diffuseColor.rgb = mix(diffuseColor.rgb, mix(snowC, packedC, spath), uSnow);
+          }
+          // Saltwind Harbor: concrete slabs (the same joints as the quay deck in Harbor.js, which it meets at z = -8.5),
+          // rust and oil stains, a worn lane down the track, the cranes' landward rail, the road behind the container yard
+          if (uHarbor > 0.001) {
+            float qx = vTW.x + uScroll;
+            float slab = tHash(floor(vec2(qx / 4.0, vTW.z / 2.25)));
+            vec3 quay = vec3(0.4, 0.38, 0.35) * (0.88 + 0.16 * slab);
+            vec2 qj = abs(fract(vec2(qx / 4.0, vTW.z / 2.25)) - 0.5);
+            quay *= 1.0 - 0.18 * (1.0 - step(0.02, 0.5 - qj.x)) - 0.18 * (1.0 - step(0.03, 0.5 - qj.y));
+            float inland = smoothstep(-8.5, -6.0, vTW.z);
+            quay *= mix(1.0, 0.85 + 0.25 * tNoise(vec2(qx, vTW.z) * 0.3), inland);
+            quay = mix(quay, vec3(0.3, 0.21, 0.15), smoothstep(0.62, 0.8, tNoise(vec2(qx, vTW.z) * 0.08 + 4.0)) * 0.45 * inland);
+            quay *= 1.0 - 0.12 * (1.0 - smoothstep(1.5, 3.5, abs(vTW.z)));
+            quay = mix(quay, vec3(0.2, 0.19, 0.18), step(abs(vTW.z + 5.6), 0.09));
+            quay = mix(quay, vec3(0.15, 0.15, 0.16) * (0.9 + 0.2 * tNoise(vec2(qx, vTW.z))), smoothstep(30.0, 33.0, vTW.z));
+            diffuseColor.rgb = mix(diffuseColor.rgb, quay, uHarbor);
           }
           // Night City: kerb and sidewalk slabs along the road, then city blocks (pale tiled plazas or dark
           // lots); a cross street every 64 m (City keeps its buildings out of them) with a zebra crossing

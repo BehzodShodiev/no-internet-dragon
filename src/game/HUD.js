@@ -413,6 +413,8 @@ export class HUD {
       return b;
     });
     $('levels').replaceChildren(...this.levelButtons);
+    // up to five cards share a row; more make two even rows (style.css; phones always use three columns)
+    $('levels').style.setProperty('--lvl-cols', String(levels.length > 5 ? Math.ceil(levels.length / 2) : levels.length));
     // the same choice on the game-over screen: pick one and the next run starts there
     this.overLevelButtons = levels.map((lv, i) => {
       const b = el('button');

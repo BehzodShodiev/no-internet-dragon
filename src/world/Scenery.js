@@ -7,6 +7,7 @@ import { TERRAIN_PERIOD } from './Terrain.js';
 import { buildSkeleton, buildRuins, buildOasis } from './Landmarks.js';
 import { buildCanopyTree, buildFern, buildShrub } from './Jungle.js';
 import { buildPine, buildPeak } from './Frost.js';
+import { buildCrane, buildYard, buildWarehouse, buildShip, buildTug, buildLighthouse, buildBollard, buildFender, QUAY_EDGE, SEA_Y, CRANE_RAILS } from './Harbor.js';
 
 const smooth = (a, b, x) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -199,9 +200,24 @@ export class Scenery {
         zRanges: i % 2 ? [[-520, -380]] : [[-480, -340]], scale: [0.8, 1.25], shadow: false, sink: 6, yaw: true,
       });
     }
+
+    // --- Saltwind Harbor only, on flat ground (base: a fixed height instead of the dunes'): gantry cranes on their
+    // rails behind the track, bollards along the quay's edge and fenders on its wall, tugs and cargo ships on the
+    // water, a lighthouse out on its islet; container yards and warehouses on the near side (3D)
+    const hr = mulberry32(6060);
+    this.harborMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.22 });
+    const H = (geometry, o) => this._layer({ kind: 'harbor', geometry, material: this.harborMat, rand: hr, scale: [1, 1], yaw: false, ...o });
+    for (const s of [1, 2]) H(buildCrane(s), { L: P * 2, x0: -200, count: 6, zRanges: [[CRANE_RAILS[0], CRANE_RAILS[0] + 0.01]], shadow: true, base: 0 });
+    H(buildBollard(), { L: P, x0: -60, count: 64, zRanges: [[QUAY_EDGE + 0.9, QUAY_EDGE + 0.91]], shadow: true, base: 0 });
+    H(buildFender(), { L: P, x0: -60, count: 48, zRanges: [[QUAY_EDGE - 0.01, QUAY_EDGE]], shadow: false, base: -0.7 });
+    H(buildTug(51), { L: P, x0: -100, count: 3, zRanges: [[-75, -48]], shadow: false, base: SEA_Y - 0.9 });
+    for (const s of [41, 42]) H(buildShip(s), { L: P * 2, x0: -260, count: 3, zRanges: [[-120, -60]], shadow: false, base: SEA_Y - 1.8 });
+    H(buildLighthouse(), { L: P * 2, x0: -200, count: 1, zRanges: [[-175, -150]], shadow: false, base: SEA_Y - 1.5 });
+    for (const s of [21, 22, 23]) H(buildYard(s), { L: P, x0: -100, count: 7, zRanges: [[10, 28]], shadow: true, base: 0 });
+    for (const s of [31, 32]) H(buildWarehouse(s), { L: P, x0: -100, count: 4, zRanges: [[38, 70]], shadow: false, base: 0 });
   }
 
-  _layer({ kind = 'rock', geometry, material, L, x0, count, rand, zRanges, scale, shadow, sink = 0, yaw = false }) {
+  _layer({ kind = 'rock', geometry, material, L, x0, count, rand, zRanges, scale, shadow, sink = 0, yaw = false, base = null }) {
     const sides = [[], []]; // far (z<0), near (z>0)
     for (let i = 0; i < count; i++) {
       const zr = zRanges[Math.floor(rand() * zRanges.length)];
@@ -217,7 +233,7 @@ export class Scenery {
       const mesh = new THREE.InstancedMesh(geometry, material, list.length * 2);
       let k = 0;
       for (const it of list) {
-        const h = this.terrain.heightAt(x0 + it.x, it.z);
+        const h = base ?? this.terrain.heightAt(x0 + it.x, it.z);
         q.setFromAxisAngle(up, it.ry);
         sc.setScalar(it.s);
         for (let copy = 0; copy < 2; copy++) {
@@ -251,7 +267,7 @@ export class Scenery {
     for (const m of this.layers) {
       const k = m.userData.kind;
       // the city stands on flat paved ground: no desert props (and none floating on dunes that are gone)
-      m.userData.hidden = name === 'city' || ((k === 'cactus' || k === 'oasis') && name !== 'desert') || (k === 'bush' && name === 'volcano') ||
+      m.userData.hidden = k === 'harbor' ? name !== 'harbor' : name === 'city' || name === 'harbor' || ((k === 'cactus' || k === 'oasis') && name !== 'desert') || (k === 'bush' && name === 'volcano') ||
         (k === 'jungle' && name !== 'jungle') || (k === 'frost' && name !== 'frost') || ((k === 'bush' || k === 'oasis' || k === 'mesa') && name === 'frost');
     }
     const jungle = name === 'jungle', frost = name === 'frost'; // moss in the jungle; frost and snow in Frostfall

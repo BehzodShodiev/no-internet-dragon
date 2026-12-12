@@ -1,10 +1,10 @@
 // Company leaderboards on the artifact's shared store: one row per player, with their best run on each
-// level ('best' is the Desert level and predates levels; 'l2' to 'l5' are the City, Volcano, Thornwood and Frostfall).
+// level ('best' is the Desert level and predates levels; 'l2' to 'l6' are the City, Volcano, Thornwood, Frostfall and Saltwind Harbor).
 // Rows store only the player's opaque id; names and photos are resolved from claude.ai profiles each
 // time the board renders. Outside claude.ai (dev server, offline build) the boards stay switched off.
 const TOP = 50;
 const MAX_SCORE = 999999;
-export const BOARD_FIELDS = ['best', 'l2', 'l3', 'l4', 'l5', 'daily', 'tour', 'rush'];
+export const BOARD_FIELDS = ['best', 'l2', 'l3', 'l4', 'l5', 'l6', 'daily', 'tour', 'rush'];
 // The Daily board stores day * DAY + score (day: days since 1970, UTC), so today's scores sort first and
 // older days read as 0. Your own 'daily' value is kept in that stored form (this.mine.daily).
 const DAY = 1e6;

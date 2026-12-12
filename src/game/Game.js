@@ -33,6 +33,7 @@ import { City } from '../world/City.js';
 import { Volcano } from '../world/Volcano.js';
 import { Jungle } from '../world/Jungle.js';
 import { Frost } from '../world/Frost.js';
+import { Harbor } from '../world/Harbor.js';
 import { Debris } from '../world/Debris.js';
 import { Blasts } from '../world/Blasts.js';
 import { SupplyDrops, POWERUPS } from './SupplyDrops.js';
@@ -59,6 +60,9 @@ const PHASE2 = {
   stomp: { title: 'DOUBLE STOMP', tip: 'Phase 2: it stomps twice. Jump, land, jump again.' },
   icefall: { title: 'ICEFALL', tip: 'Phase 2: icicles in pairs. Jump the first shards, land, jump the next.' },
 };
+
+/** Each level's gunship livery (a tint over its paint), by level id. */
+const GUNSHIP_LIVERY = { 2: 0xc4d0ff, 3: 0xff9a80, 4: 0xc8dcae, 5: 0xd4e0f4, 6: 0xc8d4dc };
 
 const CFG = {
   startSpeed: 11,
@@ -116,7 +120,7 @@ const CFG = {
 
 // Auto starts at Medium on every device (and never climbs above where it started); it can still step down.
 const AUTO_START = 'medium';
-const FOOT_SAND = [0.62, 0.5, 0.36], FOOT_EARTH = [0.34, 0.28, 0.18], FOOT_SNOW = [0.85, 0.9, 0.98]; // footstep dust: sand, or Thornwood's earth
+const FOOT_SAND = [0.62, 0.5, 0.36], FOOT_EARTH = [0.34, 0.28, 0.18], FOOT_SNOW = [0.85, 0.9, 0.98], FOOT_QUAY = [0.6, 0.58, 0.54]; // footstep dust: sand, or Thornwood's earth
 const qualityLabel = (name) => ({ verylow: 'VERY LOW', veryhigh: 'VERY HIGH' })[name] || name.toUpperCase();
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
 const smooth = (a, b, x) => {
@@ -343,19 +347,21 @@ export class Game {
     this.city.reset();
     if (lv.biome === 'city') this.city.prefill();
     this.volcano.setActive(lv.biome === 'volcano');
+    this.harbor.setActive(lv.biome === 'harbor');
     const ash = lv.biome === 'volcano' ? 1 : 0;
     if (instant) {
       this.terrain.uniforms.uAsh.value = this.terrain.uniforms.uLava.value = ash;
       this.terrain.uniforms.uCity.value = lv.biome === 'city' ? 1 : 0;
       this.terrain.uniforms.uJungle.value = lv.biome === 'jungle' ? 1 : 0;
       this.terrain.uniforms.uSnow.value = lv.biome === 'frost' ? 1 : 0;
+      this.terrain.uniforms.uHarbor.value = lv.biome === 'harbor' ? 1 : 0;
     }
     this.obstacles.stage = this.stages.current.key;
     this.obstacles.levelTight = lv.tight;
     this.dayT = lv.time ?? lv.startT;
     this.env.setTimeOfDay(this.dayT);
     // each level's gunship has its own livery
-    this.bosses.gunship.mat.color.set(lv.id === 3 ? 0xff9a80 : lv.id === 2 ? 0xc4d0ff : lv.id === 4 ? 0xc8dcae : lv.id === 5 ? 0xd4e0f4 : 0xffffff);
+    this.bosses.gunship.mat.color.set(GUNSHIP_LIVERY[lv.id] ?? 0xffffff);
   }
 
   /** Points for a scoring event: the combo multiplier and the skin's build (or the monster's score factor) both apply. */
@@ -613,11 +619,12 @@ export class Game {
     this.city.reset();
     if (lv.biome === 'city') this.city.prefill();
     this.volcano.setActive(lv.biome === 'volcano');
+    this.harbor.setActive(lv.biome === 'harbor');
     this.obstacles.levelTight = lv.tight;
     if (lv.time != null) this.dayT = lv.time;
     else if (this.dayT > 0.45) this.dayT = lv.startT;
     this.env.setTimeOfDay(this.dayT);
-    this.bosses.gunship.mat.color.set(lv.id === 3 ? 0xff9a80 : lv.id === 2 ? 0xc4d0ff : lv.id === 4 ? 0xc8dcae : lv.id === 5 ? 0xd4e0f4 : 0xffffff);
+    this.bosses.gunship.mat.color.set(GUNSHIP_LIVERY[lv.id] ?? 0xffffff);
     // the swap happens in a flash of dust
     this.flash = 0.45;
     this.flashColor.setRGB(1, 0.92, 0.8);
@@ -717,6 +724,8 @@ export class Game {
     this.obstacles.jungle = this.jungle;
     this.frost = new Frost();
     this.obstacles.frost = this.frost;
+    this.harbor = new Harbor(scene);
+    this.obstacles.harbor = this.harbor;
     this.obstacles.onMeteor = (o) => this._meteorImpact(o);
     this.obstacles.onPiece = (p) => this._onPiece(p);
     this.debris = new Debris(scene, tex);
@@ -840,6 +849,7 @@ export class Game {
       thornpod: o._spawnThornPod(12), vinepod: o._spawnVinePod(), dragonfly: o._spawnDragonfly(12),
       icespike: o._spawnSpikes(), crevasse: o._spawnCrevasse(), pine: o._spawnPine(),
       snowball: o._spawnSnowball(12), icicle: o._spawnIcicle(), snowowl: o._spawnOwl(12),
+      crates: o._spawnCrates(), stack: o._spawnStack(), piergap: o._spawnPierGap(), forklift: o._spawnForklift(12), hook: o._spawnHook(), crab: o._spawnCrab(12), gull: o._spawnGull(12),
       shock: o.spawnShock(0, 10, 0), beam: o.spawnBeam(0, 1.95, 0), ram: o.spawnRam(0, 10, 0),
     };
     const unwarmed = Object.keys(o.pools).filter((k) => !T[k]);
@@ -848,6 +858,7 @@ export class Game {
     temp.forEach((t, i) => t.group.position.set(-2 + i * 2.5, 1, 2));
     for (const k of ['meteor', 'artillery', 'icicle']) { const u = T[k].model.userData; u.ball.visible = u.crater.visible = true; }
     this.volcano.setActive(true);
+    this.harbor.setActive(true);
     this.dragonLight.intensity = 1;
     this.city.setActive(true);
     this.city.update(0, 0, 0, 1);
@@ -914,6 +925,7 @@ export class Game {
     for (const b of Object.values(this.bosses)) b.reset();
     this.city.reset();
     this.volcano.setActive(false);
+    this.harbor.setActive(false);
     this.dragonLight.intensity = 0;
     this.debris.clear();
     this.beam.mesh.visible = false;
@@ -1719,7 +1731,7 @@ export class Game {
     cs.begin();
     cs.add(-0.1, 0, 2.8 * this.skin.hitX, 1.7, 1 - Math.min(1, Math.max(0, this.y) / 3.5));
     for (const o of this.obstacles.active) {
-      if (o.dead || o.y > 0.3 || !o.group || o.type === 'lava' || o.type === 'meteor' || o.type === 'artillery' || o.type === 'icicle' || o.type === 'bog' || o.type === 'crevasse') continue;
+      if (o.dead || o.y > 0.3 || !o.group || o.type === 'lava' || o.type === 'meteor' || o.type === 'artillery' || o.type === 'icicle' || o.type === 'bog' || o.type === 'crevasse' || o.type === 'piergap') continue;
       const p = o.group.position;
       if (p.x < -20 || p.x > 120) continue;
       cs.add(p.x, p.z, o.width * 1.3, Math.min(3, Math.max(1.1, o.width * 0.8)));
@@ -1893,6 +1905,7 @@ export class Game {
       tank: 0x6f6448, heli: 0x56603f, ptero: 0x6b4a36, tower: 0x7a5a3c, fuel: 0xd0cbbd, building: 0xc9bba4, car: 0x8a8f96, rock: 0x8a5f45, boulder: 0x8a5f45,
       jeep: 0x5b6236, tree: 0x5e4632, thornpod: 0x5e5a24, vinepod: 0xc4521c, dragonfly: 0x2a8f8a, cactusS: 0x4f7a3a, cactusL: 0x4f7a3a,
       icespike: 0xbfe6ff, pine: 0x24412f, snowball: 0xf2f6fc, snowowl: 0x6c7484,
+      crates: 0xa87a4a, stack: 0xa8432c, forklift: 0xe2b023, hook: 0x9a7048, crab: 0xc8502a, gull: 0xe8ecf0,
     }[o.type] ?? 0x888888;
     return (this._wreck ||= new THREE.Color()).setHex(c);
   }
@@ -1906,6 +1919,7 @@ export class Game {
       boulder: [0x8a5f45, 14, 0.32], jeep: [0x5b6236, 14, 0.28], tree: [0x5e4632, 14, 0.34],
       icespike: [0xbfe6ff, 12, 0.18], pine: [0x24412f, 14, 0.32], snowball: [0xf2f6fc, 16, 0.28], snowowl: [0x6c7484, 10, 0.18],
       thornpod: [0x5e5a24, 12, 0.24], vinepod: [0xc4521c, 10, 0.2], dragonfly: [0x2a8f8a, 8, 0.16],
+      crates: [0xa87a4a, 12, 0.2], stack: [0xa8432c, 26, 0.42], forklift: [0xe2b023, 14, 0.26], hook: [0x9a7048, 10, 0.2], crab: [0xc8502a, 12, 0.22], gull: [0xe8ecf0, 8, 0.16],
     };
     const [c, n, s] = DEB[o.type] || [0x888888, 8, 0.25];
     const h = o.tall ? (o.type === 'building' ? 4.2 : 3.5) : 1.2;
@@ -1913,6 +1927,7 @@ export class Game {
     if (o.type === 'building') this.debris.burst(o.x, o.y, o.width, h, 8, 0x1a242e, 0.22);
     if (o.type === 'tree') this.debris.burst(o.x, o.y + 3, o.width * 2, 2.5, 14, 0x3d6e22, 0.26); // leaves from the crown
     if (o.type === 'pine') this.debris.burst(o.x, o.y + 2.5, o.width * 2, 2.5, 16, 0xeef3fa, 0.2); // snow off the branches
+    if (o.type === 'stack') this.debris.burst(o.x, o.y + 1.5, o.width, 3, 14, 0x2f7f86, 0.36); // the other containers' paint
   }
 
   _tip(key, text) {
@@ -2195,17 +2210,19 @@ export class Game {
    */
   _grade(night) {
     const b = this.env.biome, noon = this.env.noonK || 0;
-    const des = Math.max(0, 1 - b.volc - b.city - b.jung - b.snow);
+    const des = Math.max(0, 1 - b.volc - b.city - b.jung - b.snow - b.sea);
     const g = (this._gradeGain ||= new THREE.Vector3());
     const l = (this._gradeLift ||= new THREE.Vector3());
     g.set(1.02, 1.0, 0.98).multiplyScalar(des)
       .addScaledVector(this._v.set(1.04, 0.98, 0.93), b.city)
       .addScaledVector(this._v.set(1.07, 0.95, 0.86), b.volc)
       .addScaledVector(this._v.set(1.0, 1.03, 0.94), b.jung) // jungle: lush greens, warm light in the mist
-      .addScaledVector(this._v.set(0.97, 1.0, 1.05), b.snow); // snow: cold, clean whites
+      .addScaledVector(this._v.set(0.97, 1.0, 1.05), b.snow) // snow: cold, clean whites
+      .addScaledVector(this._v.set(1.04, 1.0, 0.95), b.sea); // harbour: warm late sun on the water
     l.set(0.0, 0.004, 0.012).multiplyScalar(des).addScaledVector(this._v.set(-0.006, 0.01, 0.03), b.city).addScaledVector(this._v.set(0.02, 0.0, -0.01), b.volc)
       .addScaledVector(this._v.set(0.004, 0.012, 0.006), b.jung)
-      .addScaledVector(this._v.set(0.0, 0.006, 0.02), b.snow);
+      .addScaledVector(this._v.set(0.0, 0.006, 0.02), b.snow)
+      .addScaledVector(this._v.set(0.0, 0.008, 0.016), b.sea);
     // night: cooler highlights, bluer shadows
     g.lerp(this._v.set(0.96, 0.99, 1.06), night * des * 0.8);
     l.lerp(this._v.set(0.0, 0.006, 0.03), night * des * 0.8);
@@ -2225,7 +2242,7 @@ export class Game {
         x + (Math.random() - 0.5) * 0.5, 0.08, z + (Math.random() - 0.5) * 0.4,
         -2 - Math.random() * 3, 0.6 + Math.random() * 1.6, (Math.random() - 0.5) * 2.5,
         0.7 + Math.random() * 0.7, 0.35, 1.6 + Math.random() * 1.2,
-        ...(this.level.biome === 'jungle' ? FOOT_EARTH : this.level.biome === 'frost' ? FOOT_SNOW : FOOT_SAND), 0.2, 2.2, 0.6, 1
+        ...(this.level.biome === 'jungle' ? FOOT_EARTH : this.level.biome === 'frost' ? FOOT_SNOW : this.level.biome === 'harbor' ? FOOT_QUAY : FOOT_SAND), 0.2, 2.2, 0.6, 1
       );
     }
     this.audio.footstep(0.55 + 0.45 * k + 0.5 * this.rageK);
@@ -2308,7 +2325,7 @@ export class Game {
   _explode(o, points = CFG.killPoints, fx = null) {
     this.crystals.release(o.uid);
     // structures stay standing while they collapse: the fireball bursts on the face toward the monster
-    const front = o.type === 'building' || o.type === 'tower' ? o.width * 0.5 : 0;
+    const front = o.type === 'building' || o.type === 'tower' || o.type === 'stack' ? o.width * 0.5 : 0;
     const style = fx?.killStyle;
     if (!style || style === 'zap') this._blast(o.x - front, o.y + 0.8 + front * 0.3, o.type === 'tank' || o.type === 'fuel' || o.type === 'jeep' ? 1.4 : 1, front ? 1 : 0.6);
     else if (style === 'crystal') { this.audio.glass(); this.rig.shake(0.12); }
@@ -2318,7 +2335,7 @@ export class Game {
     if (o.type === 'building') this.audio.glass();
     this._debris(o);
     // structures collapse into the ground (Obstacles wrecks): a cloud of dust rolls out from the base
-    if (o.type === 'building' || o.type === 'tower' || o.type === 'tree' || o.type === 'pine') {
+    if (o.type === 'building' || o.type === 'tower' || o.type === 'tree' || o.type === 'pine' || o.type === 'stack') {
       const w = o.width * 0.5 + 0.5;
       for (let i = 0; i < 30; i++) {
         const a = Math.random() * Math.PI * 2, v = 2 + Math.random() * 4;
@@ -2760,7 +2777,7 @@ export class Game {
           o.dead = true;
           if (teeth) {
             // a big tooth skewers it: up to a flyer, through a building
-            const top = o.y > 0.5 ? o.y + 0.9 : o.type === 'building' || o.type === 'tower' || o.type === 'tree' || o.type === 'pine' ? 5.5 : 3.2;
+            const top = o.y > 0.5 ? o.y + 0.9 : o.type === 'building' || o.type === 'tower' || o.type === 'tree' || o.type === 'pine' || o.type === 'stack' ? 5.5 : 3.2;
             this.teeth.erupt(o.x, o.group?.position.z ?? 0, top, { hold: 0.75 });
           }
           if (fx) fx.hit(o, atk, this._wreckColor(o));
@@ -2986,6 +3003,7 @@ export class Game {
     this.volcano.update(dt, groundSpeed, this.time);
     this.jungle.update(this.time);
     this.frost.update(this.time);
+    this.harbor.update(dt, this.scroll, this.time);
     // the volcano's ash and lava veins ease in and out with the level
     const ashT = this.level.biome === 'volcano' ? 1 : 0;
     const tu = this.terrain.uniforms;
@@ -2995,6 +3013,7 @@ export class Game {
     tu.uCity.value += ((this.level.biome === 'city' ? 1 : 0) - tu.uCity.value) * (1 - Math.exp(-realDt * 2.5));
     tu.uJungle.value += ((this.level.biome === 'jungle' ? 1 : 0) - tu.uJungle.value) * (1 - Math.exp(-realDt * 2.5));
     tu.uSnow.value += ((this.level.biome === 'frost' ? 1 : 0) - tu.uSnow.value) * (1 - Math.exp(-realDt * 2.5));
+    tu.uHarbor.value += ((this.level.biome === 'harbor' ? 1 : 0) - tu.uHarbor.value) * (1 - Math.exp(-realDt * 2.5));
     tu.uNight.value = night;
     tu.uTime.value = this.time;
     if (this.volcano.active && this.state !== 'over') this._volcanoAir(realDt);
@@ -3004,7 +3023,7 @@ export class Game {
     // chargers kick up a trail of dust, so you can see them coming in fast
     if (this.state === 'running') {
       for (const o of this.obstacles.active) {
-        if ((o.type !== 'boulder' && o.type !== 'jeep' && o.type !== 'thornpod' && o.type !== 'snowball') || o.dead || o.x > 90 || Math.random() > dt * 22) continue;
+        if ((o.type !== 'boulder' && o.type !== 'jeep' && o.type !== 'thornpod' && o.type !== 'snowball' && o.type !== 'forklift' && o.type !== 'crab') || o.dead || o.x > 90 || Math.random() > dt * 22) continue;
         const ash = this.level.biome === 'volcano', earth = this.level.biome === 'jungle', snowy = this.level.biome === 'frost';
         this.dust.emit(o.x + o.width * 0.45, 0.25, o.group.position.z + (Math.random() - 0.5) * 1.2, 2 + Math.random() * 3, 0.6 + Math.random(), (Math.random() - 0.5),
           0.8 + Math.random() * 0.5, 0.5, 1.9, ash ? 0.3 : earth ? 0.36 : snowy ? 0.85 : 0.62, ash ? 0.24 : earth ? 0.3 : snowy ? 0.9 : 0.54, ash ? 0.22 : earth ? 0.2 : snowy ? 0.98 : 0.42, 0.5, 2, 0.2, 1);
