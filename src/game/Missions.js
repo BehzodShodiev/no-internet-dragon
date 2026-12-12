@@ -83,6 +83,7 @@ export const MISSIONS = [
   run('stormboss1', 3, 'Down the wild Storm Wing', 'boss', 1, { types: ['stormwing'] }),
   run('ironhorn1', 3, 'Down the Ironhorn', 'boss', 1, { types: ['ironhorn'] }),
   run('serpent1', 3, 'Down the Aurora Serpent', 'boss', 1, { types: ['serpent'] }),
+  run('tidewarden1', 3, 'Down the Tidewarden', 'boss', 1, { types: ['tidewarden'] }),
   run('return1', 3, 'Smash a tank shell back into its tank', 'return', 1),
   run('parry1', 3, 'Parry the Dreadnought’s ram', 'parry', 1),
   best('loop2', 3, 'Reach loop 2 on any level', 'loop', 2),

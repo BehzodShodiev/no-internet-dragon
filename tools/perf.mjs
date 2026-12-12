@@ -31,6 +31,8 @@ const SCENES = {
   // Saltwind Harbor: the sea, the quay's edge, cranes and ships in the late sun
   'harbor-3d': { level: 5, view: '3d', quality: 'high' },
   'harbor-2d': { level: 5, view: '2d', quality: 'high' },
+  // the Tidewarden (Saltwind Harbor's first boss), breathing at it
+  'harbor-boss-3d': { level: 5, view: '3d', quality: 'high', after: 'g.nextBossScore = 0;', every: 'if (g.boss.state === "fight") { g.charge = 1; g._breath(); }' },
   'desert-swarm-2d': { level: 0, view: '2d', quality: 'high', monster: 'mothra', day: 0.66, every: 'g.charge = 1; g._breath();' },
 };
 const pick = A.scenes ? String(A.scenes).split(',') : Object.keys(SCENES);

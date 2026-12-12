@@ -19,6 +19,7 @@ import { StormBoss } from '../entities/StormBoss.js';
 import { Ironhorn } from '../entities/Ironhorn.js';
 import { Beast } from '../entities/Beast.js';
 import { AuroraSerpent } from '../entities/AuroraSerpent.js';
+import { Tidewarden } from '../entities/Tidewarden.js';
 import { SCRIPT, PROMPTS, COACH_SLOW, COACH_WAIT, ANSWERS, wantsBootcamp } from './Bootcamp.js';
 import { ACHIEVEMENTS, checkTrophies, grant, closestTrophy, trophyProgress } from './Achievements.js';
 import { dailyFor, dayId } from './Daily.js';
@@ -59,6 +60,7 @@ const PHASE2 = {
   storm: { title: 'DOUBLE BOOM', tip: 'Phase 2: its sonic booms come in pairs. Jump, land, jump again.' },
   stomp: { title: 'DOUBLE STOMP', tip: 'Phase 2: it stomps twice. Jump, land, jump again.' },
   icefall: { title: 'ICEFALL', tip: 'Phase 2: icicles in pairs. Jump the first shards, land, jump the next.' },
+  lamp: { title: 'DOUBLE BEAM', tip: 'Phase 2: the lamp fires twice. Duck, stand up, duck again.' },
 };
 
 /** Each level's gunship livery (a tint over its paint), by level id. */
@@ -276,7 +278,7 @@ export class Game {
     this.viewHintT = 8; // seconds into the run before the 3D hint (see _viewHint)
     this.score = 0;
     this.tally = { distance: 0, smash: 0, close: 0, crystal: 0, burn: 0, boss: 0 }; // where the score came from
-    this.feats = { returns: 0, reflectKill: false, parries: 0, dreadnoughts: 0, closeCalls: 0, breathsLoop1: 0, stormwings: 0, ironhorns: 0, serpents: 0 }; // for the one-run trophies
+    this.feats = { returns: 0, reflectKill: false, parries: 0, dreadnoughts: 0, closeCalls: 0, breathsLoop1: 0, stormwings: 0, ironhorns: 0, serpents: 0, tidewardens: 0 }; // for the one-run trophies
     this.dist = 0;
     this.chain = 0;
     this.mult = 1;
@@ -714,7 +716,7 @@ export class Game {
     this.obstacles.onFire = (o) => this._tankFired(o);
     this.crystals = new Crystals(scene);
     this.obstacles.crystals = this.crystals;
-    this.bosses = { gunship: new Gunship(scene, tex), dreadnought: new Dreadnought(scene), stormwing: new StormBoss(scene), ironhorn: new Ironhorn(scene), serpent: new AuroraSerpent(scene) };
+    this.bosses = { gunship: new Gunship(scene, tex), dreadnought: new Dreadnought(scene), stormwing: new StormBoss(scene), ironhorn: new Ironhorn(scene), serpent: new AuroraSerpent(scene), tidewarden: new Tidewarden(scene) };
     this.boss = this.bosses.gunship; // the boss of the current (or last) fight
     this.city = new City(scene);
     this.obstacles.city = this.city;
@@ -878,6 +880,8 @@ export class Game {
     dn.beamCore.visible = dn.beamGlow.visible = dn.aimLine.visible = true;
     const sp = this.bosses.serpent;
     sp.beamCore.visible = sp.beamGlow.visible = sp.aimLine.visible = true;
+    const tw = this.bosses.tidewarden;
+    tw.beamCore.visible = tw.beamGlow.visible = tw.aimLine.visible = true;
     this.beam.mesh.visible = true;
     for (const b of this.sideBeams) b.mesh.visible = true;
     // empty particle systems and decals are skipped by the renderer, so give them something to draw
@@ -1506,7 +1510,7 @@ export class Game {
     const f = this.feats;
     this.newTrophies = checkTrophies(this.progress, {
       score: s, level: this.level.id, loops: this.stages.cycle, bestMult: this.bestMult, perfects: this.perfects,
-      returns: f.returns, reflectKill: f.reflectKill, parries: f.parries, dreadnoughts: f.dreadnoughts, stormwings: f.stormwings, ironhorns: f.ironhorns, serpents: f.serpents, closeCalls: f.closeCalls,
+      returns: f.returns, reflectKill: f.reflectKill, parries: f.parries, dreadnoughts: f.dreadnoughts, stormwings: f.stormwings, ironhorns: f.ironhorns, serpents: f.serpents, tidewardens: f.tidewardens, closeCalls: f.closeCalls,
       loopNoBreath: this.stages.cycle >= 1 && f.breathsLoop1 === 0,
     }).filter((a) => !a.reward); // a monster's own trophy is announced by its reveal
     if (!this.sim) {
@@ -2402,6 +2406,7 @@ export class Game {
           ? 'The Dreadnought! Jump its shockwaves, duck its laser, and tap the claw as it rams you to PARRY.'
           : 'The Dreadnought! Jump its shockwaves, duck its laser, and SMASH (→) as it rams you to PARRY.');
         if (this.boss.id === 'serpent') this._tip('serpent', 'The Aurora Serpent! Dodge its ice bolts, DUCK its frost breath until it ends, and jump the icicle shards.');
+        if (this.boss.id === 'tidewarden') this._tip('tidewarden', 'The Tidewarden! Dodge its barnacles, DUCK the lamp\'s beam until it ends, and SMASH its claw charge to parry it.');
         if (this.boss.id === 'ironhorn') this._tip('ironhorn', this.coarseMQ.matches
           ? 'The Ironhorn! Dodge its thorns, jump the shockwave when it stomps, and tap the claw as it charges to PARRY.'
           : 'The Ironhorn! Dodge its thorns, jump the shockwave when it stomps, and SMASH (→) as it charges to PARRY.');
@@ -2446,6 +2451,7 @@ export class Game {
     if (boss.id === 'stormwing') this.feats.stormwings++;
     if (boss.id === 'ironhorn') this.feats.ironhorns++;
     if (boss.id === 'serpent') this.feats.serpents++;
+    if (boss.id === 'tidewarden') this.feats.tidewardens++;
     this._event('boss', 1, boss.id);
     let pts = this._pts(CFG.bossPoints);
     if (this.modeRun?.timeBonus) {

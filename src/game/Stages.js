@@ -66,9 +66,9 @@ export const LEVELS = [
   },
   {
     id: 6, name: 'SALTWIND HARBOR', short: 'Harbor', stars: 2, field: 'l6', biome: 'harbor', pace: 1.15, tight: 1, time: 0.51,
-    breath: 0.8, bossCharge: 0.65, rageCrystals: 60, bossMove: 'volleys', since: 20802,
+    breath: 0.8, bossCharge: 0.65, rageCrystals: 60, bossMove: 'volleys', since: 20802, bosses: ['tidewarden', 'gunship'],
     stages: [STAGE.dockside, STAGE.yard, STAGE.harborBoss],
-    blurb: 'An old cargo port in the late-afternoon sun: crates, container stacks, forklifts, crane loads, crabs and gulls.',
+    blurb: 'An old cargo port in the late-afternoon sun: container stacks, forklifts, crane loads, crabs, gulls and the Tidewarden.',
   },
 ];
 
