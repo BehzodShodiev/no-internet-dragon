@@ -212,7 +212,7 @@ const SPAWN_X = 120;
 const DESPAWN_X = -25;
 // Destroyed structures don't vanish: they leave the active list (nothing collides with them or answers
 // them any more) and sink into the ground with a slight tilt over WRECK_TIME seconds.
-const COLLAPSE = { building: true, tower: true, tree: true, pine: true, stack: true }; // trees topple away instead of sinking // a tree topples away instead of sinking
+const COLLAPSE = { building: true, tower: true, tree: true, pine: true, stack: true, shroom: true }; // trees topple away instead of sinking // a tree topples away instead of sinking
 const WRECK_TIME = 0.9;
 export const PTERO_HEIGHTS = [0.95, 1.95, 3.2];
 // Stages where some helicopters are gunners, and the loop they start from (all from the first).
@@ -223,23 +223,24 @@ const SHELL_CLEAR = 0.9; // seconds between the last thing on the track passing 
 const RUSH_STEP = 3.5; // units between crystals (sparse: every crystal also feeds the combo chain)
 const RUSH_TAIL = 1.2; // the river ends this many seconds' run before the rush does: a clear run-in to the next obstacle
 const JAM_PITCH = 2.5; // spacing of the cars in a traffic jam
-const FLYERS = ['ptero', 'heli', 'shell', 'missile', 'dragonfly', 'vinepod', 'snowowl', 'hook', 'gull'];
+const FLYERS = ['ptero', 'heli', 'shell', 'missile', 'dragonfly', 'vinepod', 'snowowl', 'hook', 'gull', 'drifter'];
 // Off the ground when they spawn (no crystal arc over them); a hanging pod doesn't fly in faster than the ground.
-const AIRBORNE = { ptero: true, heli: true, dragonfly: true, vinepod: true, snowowl: true, hook: true, gull: true };
+const AIRBORNE = { ptero: true, heli: true, dragonfly: true, vinepod: true, snowowl: true, hook: true, gull: true, drifter: true };
 // Chargers come at you faster than the ground scrolls.
-const CHARGERS = { boulder: true, jeep: true, thornpod: true, snowball: true, forklift: true, crab: true };
+const CHARGERS = { boulder: true, jeep: true, thornpod: true, snowball: true, forklift: true, crab: true, toad: true };
 export const isFlyer = (type) => FLYERS.includes(type);
 // What the smash does to each type: points when it breaks, 0 = too solid (jump it), 'reflect' = batted back.
 export const SMASH = {
   cactusS: 10, cactusL: 10, ptero: 20, heli: 25, tank: 30, car: 20, tower: 40, fuel: 50, building: 50, pillar: 40, boulder: 15, jeep: 25, tree: 40, vinepod: 20, dragonfly: 20, icespike: 15, pine: 35, snowball: 10, snowowl: 20,
   crates: 10, stack: 45, forklift: 25, hook: 20, crab: 15, gull: 20, piergap: 0,
+  puffball: 10, log: 20, shroom: 35, toad: 15, drifter: 20, sporepool: 0, sporepod: 0,
   rock: 0, hedgehog: 0, lava: 0, bog: 0, crevasse: 0, thornpod: 0, icicle: 0, meteor: 0, artillery: 0, shell: 'reflect', missile: 'reflect',
   shock: 0, beam: 0, ram: 'parry', // the Dreadnought's attacks: a ram is smashed to parry it
 };
 // Too tall to jump: smash it or burn it.
-export const TALL = { tower: true, fuel: true, building: true, pillar: true, tree: true, pine: true, stack: true, ram: true };
+export const TALL = { tower: true, fuel: true, building: true, pillar: true, tree: true, pine: true, stack: true, shroom: true, ram: true };
 // Can't be smashed, but nothing to clang off either: the smash just passes over.
-export const SILENT = { lava: true, bog: true, crevasse: true, piergap: true, icicle: true, meteor: true, artillery: true, shock: true, beam: true };
+export const SILENT = { lava: true, bog: true, crevasse: true, piergap: true, sporepool: true, sporepod: true, icicle: true, meteor: true, artillery: true, shock: true, beam: true };
 // How each type must be answered. 'height': by the height it flies at (see respond()). The spawner,
 // the tips and the autopilot all read this, so a new type can't be added without saying how to beat it.
 export const RESPONSE = {
@@ -249,6 +250,7 @@ export const RESPONSE = {
   tree: 'smash', bog: 'jump', // Thornwood: giant trees, bog pools
   icespike: 'jump', crevasse: 'jump', pine: 'smash', snowball: 'jump', icicle: 'jump', snowowl: 'height', // and rolling snowballs, falling icicles, owls // Frostfall: ice spikes (or shatter them), crevasses, frozen pines
   crates: 'jump', stack: 'smash', piergap: 'jump', forklift: 'jump', crab: 'jump', hook: 'height', gull: 'height', // Saltwind Harbor: crates, container stacks, gaps in the pier, forklifts and crabs (chargers), crane loads, gulls
+  puffball: 'jump', log: 'jump', shroom: 'smash', sporepool: 'jump', toad: 'jump', drifter: 'height', sporepod: 'jump', // Lantern Hollow: puffballs, logs, giant mushrooms, spore pools, glow toads (chargers), spore drifters, falling spore pods
   thornpod: 'jump', vinepod: 'height', dragonfly: 'height', // a rolling burr, a pod on a vine (duck, or jump once it drops), a dragonfly
   ptero: 'height', heli: 'height', shell: 'height', missile: 'height',
   shock: 'jump', beam: 'height', ram: 'smash', // boss attacks: a shockwave on the ground, a laser at head height, a ram
@@ -276,6 +278,9 @@ const TABLES = {
   // Saltwind Harbor: the port itself is in the way (gunboats shell the quay from the water: the artillery's rules)
   dockside: [['crates', 18], ['piergap', 14], ['stack', 10], ['forklift', 10], ['gull', 16], ['hook', 10], ['crab', 12], ['artillery', 6, 1], ['crab', 6, 1]],
   yard: [['stack', 18], ['crates', 12], ['hook', 16], ['forklift', 12], ['gull', 14], ['crab', 10], ['piergap', 8], ['artillery', 8], ['stack', 6, 1], ['hook', 6, 1]],
+  // Lantern Hollow: the glowing forest itself is in the way
+  glowcap: [['puffball', 18], ['sporepool', 14], ['shroom', 12], ['log', 10], ['drifter', 16], ['toad', 12], ['sporepod', 8], ['toad', 6, 1], ['sporepod', 6, 1]],
+  sporethicket: [['shroom', 18], ['sporepool', 12], ['toad', 14], ['drifter', 16], ['sporepod', 12], ['puffball', 10], ['log', 10], ['shroom', 6, 1], ['sporepod', 8, 1]],
   inferno: [['tank', 16], ['heli', 16], ['jeep', 8], ['lava', 14], ['meteor', 12], ['artillery', 8], ['tower', 10], ['fuel', 8], ['pillar', 10], ['rock', 8], ['hedgehog', 6], ['pillar', 6, 1]],
 };
 
@@ -323,7 +328,8 @@ export class Obstacles {
     this.pools = {
       cactusS: [], cactusL: [], rock: [], ptero: [], tank: [], heli: [], shell: [], missile: [],
       tower: [], fuel: [], hedgehog: [], building: [], car: [], lava: [], meteor: [], artillery: [], pillar: [], boulder: [], jeep: [], tree: [], bog: [], thornpod: [], vinepod: [], dragonfly: [], icespike: [], crevasse: [], pine: [], snowball: [], icicle: [],
-      crates: [], stack: [], piergap: [], forklift: [], hook: [], crab: [], gull: [], snowowl: [],
+      crates: [], stack: [], piergap: [], forklift: [], hook: [], crab: [], gull: [],
+      puffball: [], log: [], shroom: [], sporepool: [], toad: [], drifter: [], sporepod: [], snowowl: [],
       shock: [], beam: [], ram: [],
     };
     this.city = null; // set by the game: builds the city's buildings and cars
@@ -331,6 +337,7 @@ export class Obstacles {
     this.jungle = null; // set by the game: builds Thornwood's trees and bogs
     this.frost = null; // set by the game: builds Frostfall's ice spikes, crevasses and pines
     this.harbor = null; // set by the game: builds Saltwind Harbor's crates, stacks, gaps, forklifts, loads, crabs and gulls
+    this.hollow = null; // set by the game: builds Lantern Hollow's puffballs, logs, mushrooms, pools, toads, drifters and pods
     this.levelTight = 0; // harder levels tighten gaps and arm more tanks
     this.onMeteor = null;
     this.time = 0;
@@ -838,6 +845,105 @@ export class Obstacles {
     return o;
   }
 
+  // ------------------------------------------------------------------ Lantern Hollow
+
+  /** A cluster of puffballs: jump it, or smash it into a cloud of spores. */
+  _spawnPuffballs() {
+    const o = this._acquire('puffball');
+    const m = this._model(o, () => this.hollow.makePuffballs());
+    m.rotation.y = this.rand() * Math.PI * 2;
+    o.boxes.length = 0;
+    o.boxes.push([-0.55, 0, 0.55, 0.9]);
+    o.width = 1.3;
+    o.vx = 0;
+    return o;
+  }
+
+  /** A mossy log across the trail, glowing shelf fungus along it: jump it, or smash it. */
+  _spawnLog() {
+    const o = this._acquire('log');
+    this._model(o, () => this.hollow.makeLog());
+    o.boxes.length = 0;
+    o.boxes.push([-1.05, 0, 1.05, 0.85]);
+    o.width = 2.3;
+    o.vx = 0;
+    return o;
+  }
+
+  /** A giant mushroom: too tall to jump, smash it (it topples like a tree) or burn it. */
+  _spawnShroom() {
+    const o = this._acquire('shroom');
+    const m = this._model(o, () => this.hollow.makeShroom());
+    m.rotation.y = this.rand() * Math.PI * 2;
+    o.boxes.length = 0;
+    o.boxes.push([-0.85, 0, 0.85, 4.6]);
+    o.width = 1.9;
+    o.vx = 0;
+    return o;
+  }
+
+  /** A pool of glowing spores: jump it (the bog's rules). */
+  _spawnSporePool() {
+    const o = this._acquire('sporepool');
+    const m = this._model(o, () => this.hollow.makePool());
+    const w = 2.2 + this.rand() * 1.6;
+    m.scale.set(w / 2, 1, 1.25);
+    o.boxes.length = 0;
+    o.boxes.push([-w / 2 + 0.35, 0, w / 2 - 0.35, 0.3]);
+    o.width = w;
+    o.vx = 0;
+    return o;
+  }
+
+  /** A glow toad hopping at you (a charger): jump it, or smash it. */
+  _spawnToad(speed) {
+    const o = this._acquire('toad');
+    this._model(o, () => this.hollow.makeToad());
+    o.boxes.length = 0;
+    o.boxes.push([-0.7, 0, 0.7, 1.0]);
+    o.width = 1.6;
+    o.vx = 2.4 + this.rand() * 2 + (speed > 18 ? 1 : 0);
+    return o;
+  }
+
+  /** A spore drifter: floats in at one of the three flyer heights, its bell pulsing. */
+  _spawnDrifter(speed) {
+    const o = this._acquire('drifter');
+    this._model(o, () => this.hollow.makeDrifter(this.owlMats));
+    o.y = PTERO_HEIGHTS[Math.floor(this.rand() * PTERO_HEIGHTS.length)];
+    o.boxes.length = 0;
+    o.boxes.push([-0.6, -0.15, 0.6, 0.18]);
+    o.width = 1.6;
+    o.vx = speed > 16 ? 1.4 + this.rand() * 1.8 : 0.6;
+    return o;
+  }
+
+  /** A spore pod: a marker on the moss first, then the pod drops straight onto it and bursts, spores to jump. */
+  _spawnSporePod() {
+    const o = this._acquire('sporepod');
+    const { ring, ball, crater } = this._model(o, () => this.hollow.makeSporePod()).userData;
+    ring.visible = true;
+    ball.visible = false;
+    crater.visible = false;
+    o.landed = false;
+    o.fallT = -1;
+    o.boxes.length = 0; // harmless until it lands
+    o.width = 2.3;
+    o.vx = 0;
+    return o;
+  }
+
+  _animateToad(o) {
+    const k = Math.abs(Math.sin(o.t * 5.5));
+    o.model.position.y = 0.3 * k;
+    o.model.rotation.z = -0.18 * k;
+  }
+
+  _animateDrifter(o) {
+    o.model.userData.bell.scale.set(1 + 0.08 * Math.sin(o.t * 4), 1 - 0.12 * Math.sin(o.t * 4), 1 + 0.08 * Math.sin(o.t * 4));
+    o.model.position.y = 0.07 * Math.sin(o.t * 2);
+  }
+
   _animateCrab(o) {
     const { legs, claws } = o.model.userData;
     for (const L of legs) L.pivot.rotation.z = 0.28 * Math.sin(o.t * 17 + L.ph);
@@ -970,7 +1076,7 @@ export class Obstacles {
     ball.visible = true;
     if (o.mine) ball.position.set((o.fromX - o.x) * (1 - k), o.fromY * (1 - k * k), 0); // falls from the gunship
     else if (o.type === 'artillery') ball.position.set(1.5 * (1 - k), 20 * (1 - k) * (1 - k * 0.3), 0); // a shell from high up, nose first
-    else if (o.type === 'icicle') ball.position.set(0, 16 * (1 - k * k), 0); // straight down from the crags, speeding up
+    else if (o.type === 'icicle' || o.type === 'sporepod') ball.position.set(0, 16 * (1 - k * k), 0); // straight down from the crags (or the canopy of caps), speeding up
     else {
       ball.position.set(9 * (1 - k), 0.6 + 17 * (1 - k), 0);
       ball.rotation.x += dt * 6;
@@ -1255,7 +1361,7 @@ export class Obstacles {
       o.t += dt;
       if (o.type === 'dragonfly') o.y = o.ty + 0.55 * Math.sin(o.t * 4.2 + o.uid) * smooth(50, 80, o.x); // darting, then steady
       else if (o.type === 'vinepod' || o.type === 'hook') this._updateVinePod(o, dt);
-      o.group.position.set(o.x, o.y + (o.z0 && (o.type === 'heli' || o.type === 'ptero' || o.type === 'dragonfly' || o.type === 'snowowl' || o.type === 'gull') ? 3 * smooth(50, 110, o.x) * hard : 0), o.z0 ? o.z0 * smooth(50, 110, o.x) * hard : 0);
+      o.group.position.set(o.x, o.y + (o.z0 && (o.type === 'heli' || o.type === 'ptero' || o.type === 'dragonfly' || o.type === 'snowowl' || o.type === 'gull' || o.type === 'drifter') ? 3 * smooth(50, 110, o.x) * hard : 0), o.z0 ? o.z0 * smooth(50, 110, o.x) * hard : 0);
       // 3D: things rise out of the ground far down the track instead of popping into view (2D never sees x > 25)
       o.group.scale.y = hard > 0 && o.x > 96 ? Math.max(0.001, 1 - hard * (1 - smooth(122, 100, o.x))) : 1;
       if (o.type === 'boulder' || o.type === 'thornpod' || o.type === 'snowball') {
@@ -1266,10 +1372,12 @@ export class Obstacles {
       else if (o.type === 'dragonfly') this._animateDragonfly(o);
       else if (o.type === 'heli') { this._animateHeli(o); if (o.shooter) this._updateGunner(o, dt, speed); }
       else if (o.type === 'tank') this._updateTank(o, dt, speed);
-      else if (o.type === 'meteor' || o.type === 'artillery' || o.type === 'icicle') this._updateMeteor(o, dt, speed);
+      else if (o.type === 'meteor' || o.type === 'artillery' || o.type === 'icicle' || o.type === 'sporepod') this._updateMeteor(o, dt, speed);
       else if (o.type === 'snowowl') this._animateOwl(o);
       else if (o.type === 'gull') this._animateGull(o);
       else if (o.type === 'crab') this._animateCrab(o);
+      else if (o.type === 'toad') this._animateToad(o);
+      else if (o.type === 'drifter') this._animateDrifter(o);
       if (o.dead && COLLAPSE[o.type] && o.x > DESPAWN_X) {
         this.active.splice(i, 1);
         o.wreckT = 0;
@@ -1291,7 +1399,7 @@ export class Obstacles {
       const k = Math.min(1, w.wreckT / WRECK_TIME);
       const e = k * k * (1.4 - 0.4 * k); // the fall speeds up
       w.group.position.x = w.x;
-      if (w.type === 'tree' || w.type === 'pine') {
+      if (w.type === 'tree' || w.type === 'pine' || w.type === 'shroom') {
         // a tree topples off the track, away from the 2D camera, then sinks into the undergrowth
         w.group.position.y = w.y - 1.6 * Math.max(0, w.wreckT - WRECK_TIME) / 0.7;
         w.group.rotation.x = -1.4 * e;
@@ -1426,6 +1534,13 @@ export class Obstacles {
     else if (type === 'hook') o = this._spawnHook();
     else if (type === 'crab') o = this._spawnCrab(speed);
     else if (type === 'gull') o = this._spawnGull(speed);
+    else if (type === 'puffball') o = this._spawnPuffballs();
+    else if (type === 'log') o = this._spawnLog();
+    else if (type === 'shroom') o = this._spawnShroom();
+    else if (type === 'sporepool') o = this._spawnSporePool();
+    else if (type === 'toad') o = this._spawnToad(speed);
+    else if (type === 'drifter') o = this._spawnDrifter(speed);
+    else if (type === 'sporepod') o = this._spawnSporePod();
     else {
       const maxCount = speed < 13 ? 1 : speed < 17 ? 2 : 3;
       o = this._spawnCactus(type, item?.n ? Math.min(item.n, maxCount) : 1 + Math.floor(this.rand() * maxCount));
@@ -1444,7 +1559,7 @@ export class Obstacles {
     // 3D: traffic, tanks and flyers can come in from the side; they lock onto the track by x = 50, long
     // before they matter, and 2D never sees the offset. Anything that will fire stays on the track.
     // (set pieces come straight down the track, so they read as one sequence)
-    if (!item && !o.shooter && (type === 'car' || type === 'tank' || type === 'heli' || type === 'ptero' || type === 'dragonfly' || type === 'snowowl' || type === 'gull' || type === 'jeep' || type === 'forklift') && this.rand() < 0.55) {
+    if (!item && !o.shooter && (type === 'car' || type === 'tank' || type === 'heli' || type === 'ptero' || type === 'dragonfly' || type === 'snowowl' || type === 'gull' || type === 'drifter' || type === 'jeep' || type === 'forklift') && this.rand() < 0.55) {
       o.z0 = (this.rand() < 0.5 ? -1 : 1) * (type === 'car' || type === 'jeep' || type === 'forklift' ? 10 : type === 'tank' ? 14 : 18);
     }
     // Flyers and chargers move faster than the ground scrolls and would eat into the gap behind the

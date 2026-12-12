@@ -7,6 +7,7 @@ import { TERRAIN_PERIOD } from './Terrain.js';
 import { buildSkeleton, buildRuins, buildOasis } from './Landmarks.js';
 import { buildCanopyTree, buildFern, buildShrub } from './Jungle.js';
 import { buildPine, buildPeak } from './Frost.js';
+import { buildMushroom, buildMossMound, buildDeadTree, glowMaterial } from './Hollow.js';
 import { buildCrane, buildYard, buildWarehouse, buildShip, buildTug, buildLighthouse, buildBollard, buildFender, QUAY_EDGE, SEA_Y, CRANE_RAILS } from './Harbor.js';
 
 const smooth = (a, b, x) => {
@@ -215,6 +216,22 @@ export class Scenery {
     H(buildLighthouse(), { L: P * 2, x0: -200, count: 1, zRanges: [[-175, -150]], shadow: false, base: SEA_Y - 1.5 });
     for (const s of [21, 22, 23]) H(buildYard(s), { L: P, x0: -100, count: 7, zRanges: [[10, 28]], shadow: true, base: 0 });
     for (const s of [31, 32]) H(buildWarehouse(s), { L: P, x0: -100, count: 4, zRanges: [[38, 70]], shadow: false, base: 0 });
+
+    // --- Lantern Hollow only: giant glowing mushrooms beside the trail and through the hollow, mounds of moss with small
+    // glowing caps, dead trees black against the moonlit mist. Each glowing thing is two layers (its body and its light)
+    // laid out by the same random stream, so they stay together.
+    this.hollowMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0 });
+    this.hollowGlowMat = glowMaterial(1.4);
+    const pair = (seed, built, o) => {
+      this._layer({ kind: 'hollow', geometry: built.body, material: this.hollowMat, rand: mulberry32(seed), ...o });
+      this._layer({ kind: 'hollow', geometry: built.glow, material: this.hollowGlowMat, rand: mulberry32(seed), ...o, shadow: false });
+    };
+    [[801, 6], [802, 9], [803, 13]].forEach(([s, h], i) => {
+      pair(s, buildMushroom(s, h, 12), { L: P, x0: -100, count: 14 - i * 3, zRanges: [[-60, -9], [10, 60]], scale: [0.8, 1.3], shadow: true, yaw: true });
+      pair(s + 10, buildMushroom(s + 10, h * 1.6, 10), { L: P * 2, x0: -260, count: 16, zRanges: [[-220, -70]], scale: [1, 1.8], shadow: false, yaw: true, sink: 0.3 });
+    });
+    for (const s of [821, 822]) pair(s, buildMossMound(s), { L: P, x0: -60, count: 30, zRanges: [[-40, -6], [6, 40]], scale: [0.6, 1.4], shadow: false, yaw: true, sink: 0.1 });
+    for (const s of [831, 832]) this._layer({ kind: 'hollow', geometry: buildDeadTree(s, 14), material: this.hollowMat, L: P * 2, x0: -200, count: 14, rand: mulberry32(s), zRanges: [[-160, -40]], scale: [0.9, 1.6], shadow: false, yaw: true });
   }
 
   _layer({ kind = 'rock', geometry, material, L, x0, count, rand, zRanges, scale, shadow, sink = 0, yaw = false, base = null }) {
@@ -267,7 +284,7 @@ export class Scenery {
     for (const m of this.layers) {
       const k = m.userData.kind;
       // the city stands on flat paved ground: no desert props (and none floating on dunes that are gone)
-      m.userData.hidden = k === 'harbor' ? name !== 'harbor' : name === 'city' || name === 'harbor' || ((k === 'cactus' || k === 'oasis') && name !== 'desert') || (k === 'bush' && name === 'volcano') ||
+      m.userData.hidden = k === 'harbor' ? name !== 'harbor' : k === 'hollow' ? name !== 'hollow' : name === 'city' || name === 'harbor' || name === 'hollow' || ((k === 'cactus' || k === 'oasis') && name !== 'desert') || (k === 'bush' && name === 'volcano') ||
         (k === 'jungle' && name !== 'jungle') || (k === 'frost' && name !== 'frost') || ((k === 'bush' || k === 'oasis' || k === 'mesa') && name === 'frost');
     }
     const jungle = name === 'jungle', frost = name === 'frost'; // moss in the jungle; frost and snow in Frostfall

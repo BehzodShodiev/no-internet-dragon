@@ -73,6 +73,15 @@ export const PIECES = {
     { id: 'wall', title: 'CONTAINER WALL', gapK: 1.2, items: [{ type: 'stack' }, { type: 'piergap' }, { type: 'stack' }] },
     { id: 'cranes', title: 'CRANE LINE', gapK: 1.1, items: [{ type: 'hook' }, { type: 'hook' }, { type: 'hook' }] },
   ],
+  // Lantern Hollow: a fairy ring; a gate of giant mushrooms; glow toads in a chorus from loop 2; a storm of spore pods
+  glowcap: [
+    { id: 'ring', title: 'FAIRY RING', gapK: 1.05, items: [{ type: 'puffball' }, { type: 'sporepool' }, { type: 'puffball' }] },
+    { id: 'chorus', title: 'TOAD CHORUS', gapK: 1.15, minCycle: 1, items: [{ type: 'toad' }, { type: 'toad' }, { type: 'toad' }] },
+  ],
+  sporethicket: [
+    { id: 'giants', title: 'GIANTS\' GATE', gapK: 1.2, items: [{ type: 'shroom' }, { type: 'sporepool' }, { type: 'shroom' }] },
+    { id: 'spores', title: 'SPORE STORM', gapK: 1.05, items: [{ type: 'sporepod' }, { type: 'sporepod' }, { type: 'sporepod' }] },
+  ],
   inferno: [
     { id: 'gate', title: 'FORTRESS GATE', gapK: 1.2, items: [{ type: 'pillar' }, { type: 'hedgehog' }, { type: 'pillar' }] },
     { ...meteorShower, minCycle: 1 },

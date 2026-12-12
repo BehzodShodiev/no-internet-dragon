@@ -20,6 +20,9 @@ export const STAGE = {
   dockside: { key: 'dockside', title: 'DOCKSIDE', length: [330, 270] },
   yard: { key: 'yard', title: 'CONTAINER YARD', length: [420, 360] },
   harborBoss: { key: 'boss', title: 'HARBOR SHOWDOWN', boss: true },
+  glowcap: { key: 'glowcap', title: 'GLOWCAP TRAIL', length: [330, 270] },
+  sporethicket: { key: 'sporethicket', title: 'SPORE THICKET', length: [420, 360] },
+  hollowBoss: { key: 'boss', title: 'MOONLIT SHOWDOWN', boss: true },
 };
 
 /**
@@ -69,6 +72,12 @@ export const LEVELS = [
     breath: 0.8, bossCharge: 0.65, rageCrystals: 60, bossMove: 'volleys', since: 20802, bosses: ['tidewarden', 'gunship'],
     stages: [STAGE.dockside, STAGE.yard, STAGE.harborBoss],
     blurb: 'An old cargo port in the late-afternoon sun: container stacks, forklifts, crane loads, crabs, gulls and the Tidewarden.',
+  },
+  {
+    id: 7, name: 'LANTERN HOLLOW', short: 'Hollow', stars: 3, field: 'l7', biome: 'hollow', pace: 1.24, tight: 2, time: 0.72,
+    breath: 0.75, bossCharge: 0.62, rageCrystals: 65, bossMove: 'mines', since: 20803,
+    stages: [STAGE.glowcap, STAGE.sporethicket, STAGE.hollowBoss],
+    blurb: 'A hollow of giant glowing mushrooms at midnight: puffballs, spore pools, glow toads, drifters and falling spore pods.',
   },
 ];
 

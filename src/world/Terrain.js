@@ -16,7 +16,7 @@ const smooth = (a, b, x) => {
 };
 
 // three's tangent-space normal map chunk, with the sand ripples flattened on city ground
-const NORMAL_MAPS = THREE.ShaderChunk.normal_fragment_maps.replace('mapN.xy *= normalScale;', 'mapN.xy *= normalScale * (1.0 - 0.85 * uCity) * (1.0 - 0.75 * uJungle) * (1.0 - 0.6 * uSnow) * (1.0 - 0.97 * uHarbor);');
+const NORMAL_MAPS = THREE.ShaderChunk.normal_fragment_maps.replace('mapN.xy *= normalScale;', 'mapN.xy *= normalScale * (1.0 - 0.85 * uCity) * (1.0 - 0.75 * uJungle) * (1.0 - 0.6 * uSnow) * (1.0 - 0.97 * uHarbor) * (1.0 - 0.8 * uHollow);');
 if (NORMAL_MAPS === THREE.ShaderChunk.normal_fragment_maps) console.warn('Terrain: normal map chunk changed; city ground keeps sand ripples');
 
 export class Terrain {
@@ -33,6 +33,7 @@ export class Terrain {
       uCity: { value: 0 }, // 0 = dunes, 1 = Night City: flat ground painted as streets, sidewalks and plazas
       uSnow: { value: 0 }, // Frostfall: snow with blue shadows and glints, a packed trail down the track
       uJungle: { value: 0 }, // Thornwood: moss and leaf litter, with a trail of packed earth down the track
+      uHollow: { value: 0 }, // Lantern Hollow: dark moss, glowing fairy rings and speckles, a pale trail of moonlit stones
       uHarbor: { value: 0 }, // Saltwind Harbor: a flat concrete quay, dropping away under the sea past its edge (Harbor.js)
       uNight: { value: 0 }, // street-lamp pools on the sidewalk after dark
       uLampScroll: { value: 0 }, // scroll % 4004, the same phase City's lamps use
@@ -209,6 +210,7 @@ export class Terrain {
         uniform float uJungle;
         uniform float uSnow;
         uniform float uHarbor;
+        uniform float uHollow;
         uniform float uNight;
         uniform float uLampScroll;
         uniform float uTime;
@@ -299,6 +301,23 @@ export class Terrain {
             quay = mix(quay, vec3(0.2, 0.19, 0.18), step(abs(vTW.z + 5.6), 0.09));
             quay = mix(quay, vec3(0.15, 0.15, 0.16) * (0.9 + 0.2 * tNoise(vec2(qx, vTW.z))), smoothstep(30.0, 33.0, vTW.z));
             diffuseColor.rgb = mix(diffuseColor.rgb, quay, uHarbor);
+          }
+          // Lantern Hollow: dark moss in deep blue-green, a pale trail of moonlit stones down the track, and rings and
+          // speckles of glowing fungus kept clear of the trail (they light up through the lava's emissive term)
+          if (uHollow > 0.001) {
+            vec2 hp = vec2(vTW.x + uScroll, vTW.z);
+            float h1 = tNoise(hp * 0.3), h2 = tNoise(hp * 1.9 + 3.0);
+            vec3 moss = mix(vec3(0.03, 0.035, 0.06), vec3(0.06, 0.09, 0.08), h1) * (0.85 + 0.3 * h2);
+            float hedge = (tNoise(hp * vec2(0.3, 0.0) + 13.0) - 0.5) * 1.0;
+            float hpath = 1.0 - smoothstep(2.0, 3.4, abs(vTW.z) + hedge);
+            vec3 stone = vec3(0.26, 0.26, 0.32) * (0.75 + 0.4 * h2);
+            diffuseColor.rgb = mix(diffuseColor.rgb, mix(moss, stone, hpath), uHollow);
+            float ring = 1.0 - smoothstep(0.0, 0.018, abs(tNoise(hp * 0.12 + 7.0) - 0.5));
+            ring *= step(0.55, tNoise(hp * 0.03 + 5.0)); // rings only here and there
+            float speck = step(0.965, tNoise(hp * 2.7 + 1.0));
+            float away = smoothstep(4.5, 7.5, abs(vTW.z));
+            vec3 gc = mix(vec3(0.15, 0.9, 1.0), vec3(1.0, 0.3, 0.85), step(0.5, tNoise(hp * 0.05 + 2.0)));
+            tLavaCol += gc * (0.45 * ring + 0.5 * speck) * away * uHollow;
           }
           // Night City: kerb and sidewalk slabs along the road, then city blocks (pale tiled plazas or dark
           // lots); a cross street every 64 m (City keeps its buildings out of them) with a zebra crossing

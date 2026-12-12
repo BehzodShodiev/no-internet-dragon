@@ -101,7 +101,14 @@ export function buildDeadTree(seed, h = 12) {
 
 export class Hollow {
   constructor() {
+    // what stands on the trail must read at midnight in 2D: a cool moonlit rim, and a little of its own colour as light
     this.bodyMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0 });
+    this.bodyMat.onBeforeCompile = (sh) => {
+      sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        float hRim = pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 2.5);
+        totalEmissiveRadiance += vec3(0.45, 0.6, 1.0) * hRim * 0.9 + diffuseColor.rgb * 0.3;`);
+    };
+    this.bodyMat.customProgramCacheKey = () => 'hollow-rim';
     this.glowMat = glowMaterial(1.5);
     this.poolMat = glowMaterial(0.9, { transparent: true, opacity: 0.9, roughness: 0.15 });
     this._buildPieces();
@@ -124,13 +131,13 @@ export class Hollow {
     this.puffGlow = mergeLoose(specks);
     // a mossy log across the trail with shelf fungus glowing along it
     const log = new THREE.CylinderGeometry(0.42, 0.46, 2.2, 14, 6).rotateZ(Math.PI / 2);
-    tint(log, (x, y, z, c) => c.set(y > 0.1 ? 0x223a1c : 0x3a2a1c).multiplyScalar(0.7 + 0.4 * (0.5 + 0.5 * noise.noise3(x * 3, y * 5, z * 5))));
+    tint(log, (x, y, z, c) => c.set(y > 0.1 ? 0x3e6a30 : 0x6a5038).multiplyScalar(0.75 + 0.4 * (0.5 + 0.5 * noise.noise3(x * 3, y * 5, z * 5))));
     const ends = [-1.1, 1.1].map((x) => part(new THREE.CircleGeometry(0.42, 14).rotateY(x > 0 ? Math.PI / 2 : -Math.PI / 2), 0x6a5030, x, 0, 0));
     this.logGeo = mergeLoose([log, ...ends]).translate(0, 0.44, 0);
     const shelves = [];
     for (let i = 0; i < 6; i++) {
       const x = -0.8 + i * 0.32, s = i % 2 ? 1 : -1;
-      shelves.push(part(new THREE.CylinderGeometry(0.2 + rand() * 0.08, 0.05, 0.06, 10, 1, false, 0, Math.PI).rotateY(s > 0 ? 0 : Math.PI), GLOW[i % 2 ? 4 : 0], x, 0.5 + rand() * 0.2, s * 0.42));
+      shelves.push(part(new THREE.CylinderGeometry(0.28 + rand() * 0.1, 0.06, 0.07, 10, 1, false, 0, Math.PI).rotateY(s > 0 ? 0 : Math.PI), GLOW[i % 2 ? 4 : 0], x, 0.5 + rand() * 0.2, s * 0.42));
     }
     this.logGlow = mergeLoose(shelves);
     // a giant mushroom on the trail: too tall to jump
@@ -194,11 +201,11 @@ export class Hollow {
       bp.setXYZ(i, x * 0.62 * k * (x < 0 ? 1.1 : 1), y * (y > 0 ? 0.42 : 0.3) * k, z * 0.55 * k);
     }
     body.computeVertexNormals();
-    tint(body, (x, y, z, c) => c.set(y < -0.05 ? 0xb8b090 : 0x2a3a22).multiplyScalar(0.75 + 0.35 * (0.5 + 0.5 * noise.noise3(x * 7, y * 7, z * 7))));
+    tint(body, (x, y, z, c) => c.set(y < -0.05 ? 0xd8d0a8 : 0x4a7038).multiplyScalar(0.75 + 0.35 * (0.5 + 0.5 * noise.noise3(x * 7, y * 7, z * 7))));
     const legs = [];
     for (const s of [1, -1]) {
-      legs.push(part(new THREE.SphereGeometry(0.22, 10, 8).scale(1.4, 0.8, 0.9), 0x2a3a22, 0.35, -0.12, s * 0.42)); // haunches
-      legs.push(part(new THREE.SphereGeometry(0.12, 8, 6).scale(1.6, 0.5, 1), 0x2a3a22, -0.4, -0.32, s * 0.35)); // fore feet
+      legs.push(part(new THREE.SphereGeometry(0.22, 10, 8).scale(1.4, 0.8, 0.9), 0x4a7038, 0.35, -0.12, s * 0.42)); // haunches
+      legs.push(part(new THREE.SphereGeometry(0.12, 8, 6).scale(1.6, 0.5, 1), 0x4a7038, -0.4, -0.32, s * 0.35)); // fore feet
     }
     const eyes = [];
     for (const s of [1, -1]) eyes.push(part(new THREE.SphereGeometry(0.11, 10, 8), 0x1a1a10, -0.38, 0.32, s * 0.22));
@@ -206,7 +213,7 @@ export class Hollow {
     const spots = [];
     for (let i = 0; i < 12; i++) {
       const a = rand() * Math.PI, b = (rand() - 0.5) * 2.4;
-      spots.push(part(new THREE.SphereGeometry(0.05 + rand() * 0.03, 6, 4), GLOW[i % 2 ? 2 : 0], Math.cos(b) * 0.5 - 0.05, 0.42 + Math.sin(a) * 0.3 + 0.05, Math.sin(b) * 0.42));
+      spots.push(part(new THREE.SphereGeometry(0.07 + rand() * 0.04, 6, 4), GLOW[i % 2 ? 2 : 0], Math.cos(b) * 0.5 - 0.05, 0.42 + Math.sin(a) * 0.3 + 0.05, Math.sin(b) * 0.42));
     }
     spots.push(part(new THREE.SphereGeometry(0.05, 6, 4), 0xfff0a0, -0.45, 0.76, 0.22), part(new THREE.SphereGeometry(0.05, 6, 4), 0xfff0a0, -0.45, 0.76, -0.22)); // eye shine
     this.toadGlow = mergeLoose(spots);
