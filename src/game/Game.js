@@ -49,7 +49,7 @@ import { Shards } from '../world/Shards.js';
 import { ContactShadows } from '../world/ContactShadows.js';
 import { runAOQueue } from '../gfx/ao.js';
 import * as TX from '../gfx/textures.js';
-import { TexCache } from '../gfx/TexCache.js';
+import { TexCache, useCache } from '../gfx/TexCache.js';
 import { mulberry32, hash32 } from '../gfx/noise.js';
 
 export const STORM_TIME = 14; // seconds a sandstorm blows (see _sandstorm)
@@ -491,19 +491,29 @@ export class Game {
   }
 
   /**
-   * While the title sits idle, builds the other monsters one at a time and compiles their shaders in the
-   * background, so picking one later is instant instead of a visible freeze.
+   * While the title sits idle, builds the monsters the player can pick one at a time and compiles their
+   * shaders in the background, so picking one later is instant instead of a visible freeze. Only those:
+   * unlocked ones, today's Daily monster, and every monster for the artifact's owner (who can preview them).
+   * Each build is a short hitch on the title, so locked monsters wait until they are unlocked (the reveal
+   * calls this again) or picked. Safe to call again: one queue runs at a time.
    */
-  _prebuildMonsters() {
-    const queue = MONSTERS.filter((m) => !this.dragons[m.id]);
+  _prebuildMonsters(delay = 2500) {
+    if (this._prebuilding) return;
+    this._prebuilding = true;
+    const daily = dailyFor(dayId()).monster.id;
+    const wanted = () => MONSTERS.find((m) => !this.dragons[m.id] && (this.sim || this.board.isOwner || m.id === daily || this.progress.isUnlocked(m)));
     const next = () => {
-      if (!queue.length) return;
+      const m = wanted();
+      if (!m) { this._prebuilding = false; return; }
       if (this.state !== 'title' && this.state !== 'over') { setTimeout(next, 3000); return; }
-      const m = queue.shift();
-      if (!this.dragons[m.id]) this._buildMonster(m);
+      this._buildMonster(m);
       this._compileScene().then(() => setTimeout(next, 400));
     };
-    setTimeout(next, this.sim ? 0 : 2500);
+    // the monsters' painted textures come from the browser's cache: read them ahead (no work in a frame)
+    const sizes = this.modelDetail === 'hd' ? [[512, 1024]] : [[256, 512]];
+    const names = sizes.flatMap(([s, w]) => [`fur-${s}`, `mothwing-fore-${w}x${w / 2}`, `mothwing-hind-${w / 2}x${w}`, `stormwing-${w}x${w / 2}`]);
+    const ready = this.texCache ? this.texCache.prefetch(names).catch(() => {}) : Promise.resolve();
+    setTimeout(() => ready.then(next), this.sim ? 0 : delay);
   }
 
   toggleMonsters(force) {
@@ -684,7 +694,8 @@ export class Game {
     await step(0.12, 'Raking the sand…');
     const tex = {};
     // procedural textures come from the browser's cache after the first visit (see TexCache)
-    const cache = await new TexCache().open();
+    const cache = (this.texCache = await new TexCache().open());
+    useCache(cache); // textures made later (the monsters built on the title) are cached too
     tex.sand = await cache.textures('sand', () => TX.makeSandTextures());
     await step(0.24, 'Growing dragon scales…');
     tex.scales = await cache.textures('scales', () => TX.makeScaleTextures());
@@ -699,11 +710,12 @@ export class Game {
 
     await step(0.48, 'Shaping dunes…');
     const qName = this.settings.quality === 'auto' ? AUTO_START : this.settings.quality;
-    this.terrain = new Terrain(tex.sand, QUALITY[qName].terrain);
+    // the dunes' heights come from the cache after the first visit, like the textures
+    this.terrain = new Terrain(tex.sand, QUALITY[qName].terrain, await cache.arrays('terrain', () => Terrain.bake()));
     scene.add(this.terrain.mesh);
 
     await step(0.58, 'Painting the sky…');
-    this.env = new Environment(this.renderer.renderer, scene, tex.noise);
+    this.env = new Environment(this.renderer.renderer, scene, tex.noise, await cache.textures('moon', () => TX.makeMoonTexture()));
     this.env.setTimeOfDay(this.dayT);
 
     await step(0.68, 'Hatching the dragon…');
@@ -791,6 +803,9 @@ export class Game {
       else this._autoPreset(name);
     };
     this._setQuality(this.settings.quality, false);
+    // the saved monster (new players: the Pixel Rex) is built now, so its shaders, shadow ones included,
+    // compile with everything else instead of in the title's first frame
+    if (!this.dragons[this.monster.id]) this._buildMonster(this.monster);
 
     await step(0.93, 'Compiling shaders…');
     await this._prewarm();
@@ -840,6 +855,48 @@ export class Game {
     this.hud.show('title', true);
     this.last = performance.now();
     requestAnimationFrame((t) => this._loop(t));
+  }
+
+  /**
+   * The shadow pass draws each caster with three's own depth material (a variant per kind of object, side
+   * and alpha test), which compileAsync never sees, so those programs used to compile one by one in the first
+   * frame (~250 ms on a return visit, ~600 ms on a first). Stand-ins with the same kind of object, geometry
+   * and depth material compile in parallel with everything else instead, so the shadow pass finds its
+   * programs ready (three shares programs by their settings). The stand-ins are never disposed: that would
+   * release programs the shadow pass may still need.
+   */
+  _shadowProxies() {
+    const sc = new THREE.Scene();
+    const seen = new Set();
+    const shadowSide = { [THREE.FrontSide]: THREE.BackSide, [THREE.BackSide]: THREE.FrontSide, [THREE.DoubleSide]: THREE.DoubleSide };
+    this.scene.traverse((o) => {
+      if (!o.castShadow || !o.isMesh) return;
+      for (const m of [].concat(o.material)) {
+        if (!m) continue;
+        // three gives an alpha-tested (or displaced) material its own depth material, with its map
+        const own = (m.map && m.alphaTest > 0) || (m.alphaMap && m.alphaTest > 0) || (m.displacementMap && m.displacementScale !== 0);
+        const side = m.shadowSide ?? shadowSide[m.side];
+        // (three's shared depth material also takes every caster's map and alpha test, so those count too)
+        const key = [o.isSkinnedMesh, o.isInstancedMesh, !!o.instanceColor, !!o.geometry.morphAttributes?.position, !!m.map, !!m.alphaMap, m.alphaTest > 0, own ? m.uuid : '', side, o.customDepthMaterial?.uuid ?? ''].join();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        let dm = o.customDepthMaterial;
+        if (!dm) {
+          dm = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side });
+          Object.assign(dm, { map: m.map, alphaMap: m.alphaMap, alphaTest: m.alphaTest, displacementMap: m.displacementMap, displacementScale: m.displacementScale, displacementBias: m.displacementBias });
+        }
+        let p;
+        if (o.isSkinnedMesh) { p = new THREE.SkinnedMesh(o.geometry, dm); p.bind(o.skeleton, o.bindMatrix); }
+        else if (o.isInstancedMesh) {
+          p = new THREE.InstancedMesh(o.geometry, dm, 1);
+          if (o.instanceColor) p.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(o.instanceColor.itemSize), o.instanceColor.itemSize);
+        } else p = new THREE.Mesh(o.geometry, dm);
+        p.frustumCulled = false;
+        sc.add(p);
+      }
+    });
+    this._shadowStandIns = sc; // kept (see above)
+    return sc;
   }
 
   async _prewarm() {
@@ -916,7 +973,13 @@ export class Game {
         for (const m of mats) sc.add(new THREE.Mesh(geo, m));
         return sc;
       };
+      // the shadow pass's depth programs too (stand-ins: see _shadowProxies), with the scene's lights
       const jobs = [gl.compileAsync(this.scene, this.camera), gl.compileAsync(quadScene(post.hdr), cam)];
+      // (compiled against the scene's lights without its fog: the shadow pass draws with no fog, and the
+      // program keys include it; compileAsync reads the scene synchronously, so the fog is back at once)
+      const fog = this.scene.fog;
+      this.scene.fog = null;
+      try { jobs.push(gl.compileAsync(this._shadowProxies(), this.camera, this.scene)); } finally { this.scene.fog = fog; }
       gl.setRenderTarget(null);
       jobs.push(gl.compileAsync(quadScene(post.screen), cam));
       await Promise.all(jobs);
@@ -1252,6 +1315,7 @@ export class Game {
   /** A monster was just unlocked: its card full screen, with Play now (pick it and run) or Later. */
   _reveal(m) {
     this.pendingReveal = null;
+    this._prebuildMonsters(300); // build it behind its card, so Play now doesn't stall
     const tr = TRAITS[m.trait];
     const line = [m.attackName, tr && tr.name].filter(Boolean).join(' · ');
     this.hud.showReveal(m, line, () => {
@@ -1686,6 +1750,7 @@ export class Game {
   // ------------------------------------------------------------------ leaderboard
   _onBoard() {
     const b = this.board;
+    if (b.isOwner && this.state !== 'loading') this._prebuildMonsters(1000); // the owner can preview every monster
     if (b.remoteProgress && !this._mergedRemote) {
       this._mergedRemote = true;
       this.progress.merge(b.remoteProgress);

@@ -7,7 +7,8 @@
 // (Moth.js), so his hitboxes are hers, which keep the Kaiju's heights. Only the parts are his own.
 import * as THREE from 'three';
 import { sweep, mergeGeometries } from '../gfx/geometry.js';
-import { Moth, wingPoint, wingGeometry, dataTexture, makeFur, clean, paint, curve } from './Moth.js';
+import { Moth, wingPoint, wingGeometry, dataTexture, cachedFur, clean, paint, curve } from './Moth.js';
+import { cachedTextures } from '../gfx/TexCache.js';
 
 const TAU = Math.PI * 2;
 const V = (x, y, z = 0) => new THREE.Vector3(x, y, z);
@@ -74,7 +75,7 @@ export class StormWing extends Moth {
     const hd = this.detail === 'hd';
     this.legSpread = 0.42; // feet planted under the body
     this.hiddenPairs = [0, 1]; // two bird legs (the hind pair); the others still count for the hitbox
-    const fur = makeFur(hd ? 512 : 256);
+    const fur = cachedFur(hd ? 512 : 256);
     // leathery hide: the fur texture, flattened
     this.furMat = new THREE.MeshStandardMaterial({
       map: fur.map, normalMap: fur.normalMap, normalScale: new THREE.Vector2(0.45, 0.45),
@@ -83,7 +84,8 @@ export class StormWing extends Moth {
     this.eyeMat = new THREE.MeshStandardMaterial({ color: 0x2a1c04, emissive: 0xffd23a, emissiveIntensity: 1.4, roughness: 0.15, metalness: 0.1 });
     this.glowMat = new THREE.MeshStandardMaterial({ color: 0x0a1a24, emissive: 0x7fe8ff, emissiveIntensity: 2.2, roughness: 0.3 });
     this.wingUniforms = { uGlow: { value: 0.35 }, uWaveAmp: { value: 0 }, uWavePos: { value: -1 }, uFlex: { value: 0 } };
-    const tex = makeStormWing(hd ? 1024 : 512, hd ? 512 : 256);
+    const W = hd ? 1024 : 512, H = hd ? 512 : 256;
+    const tex = cachedTextures(`stormwing-${W}x${H}`, () => makeStormWing(W, H));
     const m = new THREE.MeshStandardMaterial({
       map: tex.map, emissiveMap: tex.glowMap, emissive: 0x7fe8ff, emissiveIntensity: 1,
       side: THREE.DoubleSide, roughness: 0.62, metalness: 0.05,

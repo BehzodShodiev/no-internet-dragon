@@ -14,6 +14,7 @@ import * as THREE from 'three';
 import { sweep, mergeGeometries } from '../gfx/geometry.js';
 import { heightToNormal } from '../gfx/textures.js';
 import { createTileableNoise } from '../gfx/noise.js';
+import { cachedTextures } from '../gfx/TexCache.js';
 import { DRAGON_SCALE } from './Dragon.js';
 
 const RAGE = new THREE.Color(0xff4a0c);
@@ -88,6 +89,9 @@ export function dataTexture(data, w, h, srgb) {
   t.needsUpdate = true;
   return t;
 }
+
+/** makeFur through the texture cache (the Moth Queen and the Storm Wing share it). */
+export const cachedFur = (size) => cachedTextures(`fur-${size}`, () => makeFur(size));
 
 /** Fine fur running along the body (u): streaky height noise, as colour variation and a normal map. */
 export function makeFur(size = 256) {
@@ -280,7 +284,7 @@ export class Moth {
 
   _buildMaterials() {
     const hd = this.detail === 'hd';
-    const fur = makeFur(hd ? 512 : 256);
+    const fur = cachedFur(hd ? 512 : 256);
     this.furMat = new THREE.MeshStandardMaterial({
       map: fur.map, normalMap: fur.normalMap, normalScale: new THREE.Vector2(0.9, 0.9),
       vertexColors: true, roughness: 0.95, metalness: 0, envMapIntensity: 0.8,
@@ -309,8 +313,10 @@ export class Moth {
       m.customProgramCacheKey = () => 'mothwing';
       return m;
     };
-    this.foreMat = wingMat(makeWingTextures(FORE, false, hd ? 1024 : 512, hd ? 512 : 256));
-    this.hindMat = wingMat(makeWingTextures(HIND, true, hd ? 512 : 256, hd ? 1024 : 512));
+    // painted once, then kept in the browser's texture cache (painting the pair took ~250 ms)
+    const fw = hd ? 1024 : 512, fh = hd ? 512 : 256;
+    this.foreMat = wingMat(cachedTextures(`mothwing-fore-${fw}x${fh}`, () => makeWingTextures(FORE, false, fw, fh)));
+    this.hindMat = wingMat(cachedTextures(`mothwing-hind-${fh}x${fw}`, () => makeWingTextures(HIND, true, fh, fw)));
     this.wingMats = [this.foreMat, this.hindMat];
   }
 

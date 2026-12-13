@@ -220,46 +220,6 @@ export function makeCactusTextures(ribs = 12, w = 256, h = 512) {
   };
 }
 
-export function makeCloudTexture(seed = 1, w = 256, h = 128) {
-  const rand = mulberry32(seed);
-  const data = new Uint8Array(w * h * 4);
-  const blobs = [];
-  const count = 5 + Math.floor(rand() * 4);
-  for (let b = 0; b < count; b++) {
-    blobs.push({
-      x: 0.22 + rand() * 0.56,
-      y: 0.42 + (rand() - 0.5) * 0.18,
-      r: 0.12 + rand() * 0.14,
-    });
-  }
-  const off = rand() * 10;
-  for (let y = 0; y < h; y++) {
-    const v = y / h;
-    for (let x = 0; x < w; x++) {
-      const u = x / w;
-      let d = 0;
-      for (const b of blobs) {
-        const dx = (u - b.x) / b.r;
-        const dy = ((v - b.y) / b.r) * (h / w) * 2.2;
-        d += Math.exp(-(dx * dx + dy * dy) * 1.6);
-      }
-      const n = tn.fbm(u + off, v + off, 4, 5, 0.55);
-      let a = clamp01((d * 0.9 + n * 0.75 - 0.35) * 1.6);
-      a *= smooth(0, 0.18, u) * smooth(1, 0.82, u) * smooth(0, 0.2, v) * smooth(1, 0.8, v);
-      // flatter, darker undersides
-      const shade = clamp01(0.72 + 0.28 * (1 - v) + n * 0.15);
-      const o = (y * w + x) * 4;
-      data[o] = shade * 255;
-      data[o + 1] = shade * 255;
-      data[o + 2] = clamp01(shade * 1.04) * 255;
-      data[o + 3] = a * 255;
-    }
-  }
-  const t = dataTexture(data, w, h, { srgb: true, repeat: false });
-  t.flipY = false;
-  return t;
-}
-
 export function makeSoftDotTexture(size = 64) {
   const data = new Uint8Array(size * size * 4);
   for (let y = 0; y < size; y++) {

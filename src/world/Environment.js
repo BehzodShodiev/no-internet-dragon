@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { mulberry32 } from '../gfx/noise.js';
 import { FOG } from '../gfx/fog.js';
-import { makeCloudTexture, makeMoonTexture } from '../gfx/textures.js';
+import { makeMoonTexture } from '../gfx/textures.js';
 
 const smooth = (a, b, x) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -100,8 +100,12 @@ function twilightSky(dir, sunDir, deep, glow, out) {
 }
 
 export class Environment {
-  /** noiseTex: the shared tileable fbm texture (textures.makeNoiseTexture) for clouds and the Milky Way. */
-  constructor(renderer, scene, noiseTex) {
+  /**
+   * noiseTex: the shared tileable fbm texture (textures.makeNoiseTexture) for clouds and the Milky Way.
+   * moonTex: the moon's texture (textures.makeMoonTexture, from the loader's cache; made here if missing).
+   */
+  constructor(renderer, scene, noiseTex, moonTex = null) {
+    this.moonTex = moonTex;
     this.renderer = renderer;
     this.scene = scene;
     this.params = { turbidity: 2.4, rayleigh: 1.8, mieCoefficient: 0.0014, mieDirectionalG: 0.88 };
@@ -250,7 +254,6 @@ export class Environment {
 
     this._buildStars();
     this._buildMoon();
-    this._buildClouds();
 
     this.nightness = 0;
     this.exposure = 0.5;
@@ -317,7 +320,7 @@ export class Environment {
 
   _buildMoon() {
     const mat = new THREE.MeshBasicMaterial({
-      map: makeMoonTexture(), transparent: true, depthWrite: false, fog: false, color: new THREE.Color(2.2, 2.2, 2.3),
+      map: this.moonTex || makeMoonTexture(), transparent: true, depthWrite: false, fog: false, color: new THREE.Color(2.2, 2.2, 2.3),
     });
     this.moon = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
     this.moon.scale.setScalar(150);
@@ -343,30 +346,6 @@ export class Environment {
     this.scene.add(this.moonGlow, this.moon);
   }
 
-  _buildClouds() {
-    const rand = mulberry32(17);
-    const textures = [1, 2, 3, 4].map((s) => makeCloudTexture(s * 13));
-    this.clouds = [];
-    this.cloudGroup = new THREE.Group();
-    this.cloudSpan = 2400;
-    for (let i = 0; i < 26; i++) {
-      const mat = new THREE.SpriteMaterial({
-        map: textures[i % textures.length], transparent: true, depthWrite: false, fog: false, opacity: 0.9,
-      });
-      const s = new THREE.Sprite(mat);
-      const far = rand() < 0.65;
-      const z = far ? -(380 + rand() * 900) : 250 + rand() * 600;
-      const w = 220 + rand() * 360;
-      s.scale.set(w, w * 0.42, 1);
-      s.userData.baseX = rand() * this.cloudSpan;
-      s.position.set(0, 110 + rand() * 260 + (far ? 0 : 60), z);
-      s.renderOrder = -1;
-      s.visible = false; // the sky shader draws the clouds now (lit, and 26 fewer draws)
-      this.clouds.push(s);
-      this.cloudGroup.add(s);
-    }
-    this.scene.add(this.cloudGroup);
-  }
 
   /**
    * cycleT in [0,1): 0 = morning, ~0.25 = noon, 0.5 = dusk, 0.62-0.86 = night, 1 = dawn.
@@ -576,7 +555,6 @@ export class Environment {
     ct.lerp(C_CLOUD_DUSK, smooth(8, 0, elev));
     ct.lerp(C_CLOUD_NIGHT, deep);
     ct.lerp(C_CLOUD_ASH, volc); // ash clouds
-    for (const c of this.clouds) c.material.color.copy(ct);
     // sky clouds: lit colour from the same tint, shade a darker, cooler version; cover by biome
     u.uCloudLit.value.copy(ct);
     u.uCloudShade.value.copy(ct).multiplyScalar(0.62).lerp(C_CLOUD_NIGHT, 0.25);
@@ -612,13 +590,6 @@ export class Environment {
 
   scrollClouds(scroll) {
     this.sky.material.uniforms.uCloudOff.value.set(scroll * 0.0009, scroll * 0.0002);
-    const span = this.cloudSpan;
-    const off = scroll * 0.06;
-    for (const c of this.clouds) {
-      let x = (c.userData.baseX - off) % span;
-      if (x < 0) x += span;
-      c.position.x = x - span * 0.35;
-    }
   }
 
   _bakeEnv() {

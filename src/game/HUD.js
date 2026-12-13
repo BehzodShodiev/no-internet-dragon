@@ -111,8 +111,9 @@ export class HUD {
 
   // ------------------------------------------------------------------ combo / rage / boss
   setCombo(mult, progress) {
-    this.el.chainFill.style.transform = `scaleX(${progress.toFixed(3)})`;
-    this.el.combo.classList.toggle('on', mult > 1 || progress > 0);
+    const k = progress.toFixed(3), on = mult > 1 || progress > 0;
+    if (k !== this._chainK) { this._chainK = k; this.el.chainFill.style.transform = `scaleX(${k})`; }
+    if (on !== this._comboOn) { this._comboOn = on; this.el.combo.classList.toggle('on', on); }
     if (mult !== this._mult) {
       this.el.mult.textContent = `×${mult}`;
       if (mult > this._mult) this._restartAnim(this.el.combo, 'up');
@@ -141,16 +142,18 @@ export class HUD {
 
   setBoss(name, hp, max) {
     const bar = this.el.bossBar;
+    // called every frame: only touch the page when something changed
     if (hp < 0) {
-      bar.classList.add('hidden');
+      if (this._bossShown !== false) { bar.classList.add('hidden'); this._bossShown = false; }
       this._bossHp = -1;
       return;
     }
-    bar.classList.remove('hidden');
+    if (this._bossShown !== true) { bar.classList.remove('hidden'); this._bossShown = true; }
     if (this.el.bossHp.children.length !== max) {
       this.el.bossHp.replaceChildren(...Array.from({ length: max }, () => el('i')));
-      this.el.bossName.textContent = name;
+      this._bossHp = -1;
     }
+    if (name !== this._bossName) { this._bossName = name; this.el.bossName.textContent = name; }
     if (hp !== this._bossHp) {
       [...this.el.bossHp.children].forEach((c, i) => c.classList.toggle('gone', i >= hp));
       this._bossHp = hp;

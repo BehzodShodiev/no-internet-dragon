@@ -20,12 +20,24 @@ const NORMAL_MAPS = THREE.ShaderChunk.normal_fragment_maps.replace('mapN.xy *= n
 if (NORMAL_MAPS === THREE.ShaderChunk.normal_fragment_maps) console.warn('Terrain: normal map chunk changed; city ground keeps sand ripples');
 
 export class Terrain {
-  constructor(sand, segmentsX = 400) {
-    this.noise = createNoise(77);
-    this.heights = new Float32Array(TEX_W * TEX_H);
-    this._generate();
+  /**
+   * The dunes' heights and the half-float height/slope data the shader reads: pure functions of the noise,
+   * so the loader keeps them in the browser's cache (computing them took ~200 ms of every load).
+   */
+  static bake() {
+    const t = Object.create(Terrain.prototype);
+    t.noise = createNoise(77);
+    t.heights = new Float32Array(TEX_W * TEX_H);
+    t._generate();
+    return { heights: t.heights, data: t._bakeData() };
+  }
+
+  /** baked: Terrain.bake()'s result (from the cache); made here when missing or the wrong size. */
+  constructor(sand, segmentsX = 400, baked = null) {
+    if (!(baked?.heights?.length === TEX_W * TEX_H && baked.data?.length === TEX_W * TEX_H * 4)) baked = Terrain.bake();
+    this.heights = baked.heights;
     this.uniforms = {
-      uHeight: { value: this._makeTexture() },
+      uHeight: { value: this._makeTexture(baked.data) },
       uScroll: { value: 0 },
       uNear: { value: 1 },
       uAsh: { value: 0 }, // 0 = desert sand, 1 = volcanic ash
@@ -86,7 +98,7 @@ export class Terrain {
     }
   }
 
-  _makeTexture() {
+  _bakeData() {
     const H = this.heights;
     const data = new Uint16Array(TEX_W * TEX_H * 4);
     const toHalf = THREE.DataUtils.toHalfFloat;
@@ -104,6 +116,10 @@ export class Terrain {
         data[o + 3] = toHalf(1);
       }
     }
+    return data;
+  }
+
+  _makeTexture(data) {
     const t = new THREE.DataTexture(data, TEX_W, TEX_H, THREE.RGBAFormat, THREE.HalfFloatType);
     t.wrapS = THREE.RepeatWrapping;
     t.wrapT = THREE.ClampToEdgeWrapping;

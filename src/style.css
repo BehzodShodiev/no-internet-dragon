@@ -162,7 +162,7 @@ kbd {
 }
 #hi { color: rgba(255, 255, 255, 0.62); }
 
-.meter { width: 210px; }
+.meter { width: 210px; position: relative; }
 .meter .label {
   font: 700 10px/1 var(--ui);
   letter-spacing: 0.16em;
@@ -189,14 +189,23 @@ kbd {
   transform: scaleX(0);
   background: linear-gradient(90deg, #1d6fff, var(--accent), #c9f4ff);
   box-shadow: 0 0 12px var(--accent);
+  /* its own layer: painted once and scaled by the compositor. Repainting the gradient at every new scale
+     (every frame while the meter fills) made Chrome compile drawing pipelines on the first breath, a
+     350 ms freeze */
+  will-change: transform;
 }
 #rage-fill { background: linear-gradient(90deg, #a3170a, var(--rage), #ffc27a); box-shadow: 0 0 12px var(--rage); }
 #rage.active .label { color: #ffc27a; }
-#rage.active .bar { animation: rage-pulse 0.4s ease-in-out infinite; }
 #rage.ending .bar { animation: blink 0.16s steps(2) infinite; }
-@keyframes rage-pulse {
-  0%, 100% { box-shadow: 0 0 0 rgba(255, 90, 42, 0); }
-  50% { box-shadow: 0 0 20px rgba(255, 90, 42, 0.95); }
+/* The ready and Rage glows: a fixed glow over the bar whose opacity pulses, which the compositor animates.
+   (An animated box-shadow made Chrome re-rasterize the bar every frame at a new blur, and compiling the
+   drawing pipelines for those blurs froze the game for ~350 ms the first time the breath was ready.) */
+.meter::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 6px; border-radius: 6px; pointer-events: none; opacity: 0; }
+#rage.active::after { box-shadow: 0 0 20px rgba(255, 90, 42, 0.95); animation: glow 0.4s ease-in-out infinite; }
+#rage.ending::after { animation: none; opacity: 0; }
+@keyframes glow {
+  0%, 100% { opacity: 0; }
+  50% { opacity: 1; }
 }
 
 /* combo: crystal icon, progress to the next multiplier, and the multiplier itself */
@@ -235,6 +244,7 @@ kbd {
   background: var(--crystal);
   box-shadow: 0 0 8px var(--crystal);
   transition: transform 0.15s;
+  will-change: transform; /* scaled by the compositor, like the meters */
 }
 #mult {
   min-width: 46px;
@@ -374,11 +384,7 @@ kbd {
   40%, 80% { transform: translateX(5px); }
 }
 @media (prefers-reduced-motion: reduce) { #charge.deny { animation: none; } }
-#charge.ready .bar { animation: pulse 0.9s ease-in-out infinite; }
-@keyframes pulse {
-  0%, 100% { box-shadow: 0 0 0 rgba(92, 210, 255, 0); }
-  50% { box-shadow: 0 0 18px rgba(92, 210, 255, 0.9); }
-}
+#charge.ready::after { box-shadow: 0 0 18px rgba(92, 210, 255, 0.9); animation: glow 0.9s ease-in-out infinite; }
 
 /* ---------------------------------------------------------------- touch controls */
 #touch-controls {
@@ -906,10 +912,11 @@ kbd {
 #toast { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(20, 22, 26, 0.88); }
 
 /* Kaiju Rage waits for the player when full: the meter pulses and the rage button appears on touch screens */
-#rage.ready .bar { animation: rage-pulse 0.7s ease-in-out infinite; }
+#rage.ready::after { box-shadow: 0 0 20px rgba(255, 90, 42, 0.95); animation: glow 0.7s ease-in-out infinite; }
 #rage.ready .label { color: #ffc27a; }
 .tbtn.rage { display: none; width: 62px; height: 62px; color: #ff7a3a; }
-#hud.rage-ready .tbtn.rage { display: grid; animation: rage-pulse 0.7s ease-in-out infinite; }
+#hud.rage-ready .tbtn.rage { display: grid; position: relative; }
+#hud.rage-ready .tbtn.rage::after { content: ''; position: absolute; inset: -1px; border-radius: 50%; box-shadow: 0 0 20px rgba(255, 90, 42, 0.95); pointer-events: none; animation: glow 0.7s ease-in-out infinite; }
 
 /* pause menu */
 .pause-menu { display: grid; gap: 10px; justify-items: center; margin-top: 18px; }

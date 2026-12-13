@@ -45,17 +45,19 @@ const swManifest = () => ({
 
 // `npm run build`        -> dist/ (hashed assets + service worker for offline play)
 // `npm run build:single` -> dist-single/index.html, one self-contained file you can double-click
-// Texture cache key: changes whenever a texture generator changes (see src/gfx/TexCache.js).
-const texKey = createHash('sha1')
-  .update(fs.readFileSync(new URL('./src/gfx/textures.js', import.meta.url)))
-  .update(fs.readFileSync(new URL('./src/gfx/noise.js', import.meta.url)))
-  .digest('hex').slice(0, 12);
+// Texture cache key: changes whenever a generator of cached data changes (see src/gfx/TexCache.js): the
+// textures, the noise, the terrain's heights and the Moth Queen's and Storm Wing's painted wings and fur.
+const texKey = createHash('sha1');
+for (const f of ['src/gfx/textures.js', 'src/gfx/noise.js', 'src/world/Terrain.js', 'src/entities/Moth.js', 'src/entities/StormWing.js']) {
+  texKey.update(fs.readFileSync(new URL('./' + f, import.meta.url)));
+}
+const texKeyHex = texKey.digest('hex').slice(0, 12);
 
 export default defineConfig(({ mode }) => {
   const single = mode === 'single';
   return {
     base: './',
-    define: { __TEX_KEY__: JSON.stringify(texKey) },
+    define: { __TEX_KEY__: JSON.stringify(texKeyHex) },
     plugins: single ? [singleFileHead(), viteSingleFile({ removeViteModuleLoader: true })] : [swManifest()],
     publicDir: single ? false : 'public',
     build: {

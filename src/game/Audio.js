@@ -116,18 +116,25 @@ export class AudioEngine {
     const ctx = this.ctx, t = ctx.currentTime;
     const spec = { desert: [1.2, 0.5, 0.06], city: [2.4, 0.35, 0.16], volcano: [2.8, 0.9, 0.13], jungle: [1.9, 0.7, 0.11], frost: [2.6, 0.35, 0.12], harbor: [1.6, 0.45, 0.08], hollow: [2.2, 0.65, 0.12] }[biome] || [1.5, 0.5, 0.1];
     const [secs, dark, send] = spec;
-    const n = Math.floor(ctx.sampleRate * secs);
-    const buf = ctx.createBuffer(2, n, ctx.sampleRate);
-    for (let c = 0; c < 2; c++) {
-      const d = buf.getChannelData(c);
-      let lp = 0;
-      for (let i = 0; i < n; i++) {
-        const w = Math.random() * 2 - 1;
-        lp += (w - lp) * (1 - dark * 0.9); // darker biomes lose the highs
-        d[i] = lp * Math.pow(1 - i / n, 2.6);
+    // each biome's impulse is made once and kept (making it took 18-34 ms, at every run start, level pick and
+    // world change), and the convolver only gets a new one when the biome really changes
+    const key = spec.join();
+    const imp = (this._impulses ||= {});
+    let buf = imp[key];
+    if (!buf) {
+      const n = Math.floor(ctx.sampleRate * secs);
+      buf = imp[key] = ctx.createBuffer(2, n, ctx.sampleRate);
+      for (let c = 0; c < 2; c++) {
+        const d = buf.getChannelData(c);
+        let lp = 0;
+        for (let i = 0; i < n; i++) {
+          const w = Math.random() * 2 - 1;
+          lp += (w - lp) * (1 - dark * 0.9); // darker biomes lose the highs
+          d[i] = lp * Math.pow(1 - i / n, 2.6);
+        }
       }
     }
-    this.reverb.buffer = buf;
+    if (this.reverb.buffer !== buf) this.reverb.buffer = buf;
     this.sfxSend.gain.setTargetAtTime(send, t, 0.3);
     this.musicSend.gain.setTargetAtTime(send * 1.6, t, 0.3);
     const want = { wind: biome === 'desert' || biome === 'frost' ? 1 : biome === 'harbor' ? 0.7 : biome === 'volcano' || biome === 'jungle' || biome === 'hollow' ? 0.35 : 0.2, city: biome === 'city' ? 1 : 0, lava: biome === 'volcano' ? 1 : 0 };

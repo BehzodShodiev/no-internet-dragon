@@ -23,6 +23,16 @@ const DIRS = {};
  * Dense meshes are cheap: vertices in the same grid cell facing the same way share one result.
  */
 export function bakeAO(geo, opts = {}) {
+  for (const _ of bakeSteps(geo, opts)); // eslint-disable-line no-unused-vars
+  return geo;
+}
+
+/**
+ * The bake as resumable steps: yields every few hundred triangles or a few dozen vertices, so a queue can
+ * spread one big model over several frames. The colours are written all at once at the end, so a model is
+ * never seen half shaded, and the result is exactly bakeAO's.
+ */
+function* bakeSteps(geo, opts) {
   const P = geo.attributes.position;
   if (!geo.attributes.normal) geo.computeVertexNormals();
   const Nm = geo.attributes.normal;
@@ -46,12 +56,16 @@ export function bakeAO(geo, opts = {}) {
   const idx = geo.index ? geo.index.array : null;
   const triCount = idx ? idx.length / 3 : P.count / 3;
   const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3();
+  // the work between yields is counted in grid samples: one big triangle can need thousands
+  let work = 0;
   for (let t = 0; t < triCount; t++) {
     A.fromBufferAttribute(P, idx ? idx[t * 3] : t * 3);
     B.fromBufferAttribute(P, idx ? idx[t * 3 + 1] : t * 3 + 1);
     C.fromBufferAttribute(P, idx ? idx[t * 3 + 2] : t * 3 + 2);
     const n = Math.max(1, Math.ceil(Math.max(A.distanceTo(B), B.distanceTo(C), C.distanceTo(A)) / (cell * 0.5)));
     for (let u = 0; u <= n; u++) {
+      work += n - u + 2;
+      if (work > 12000) { work = 0; yield; }
       for (let v = 0; v <= n - u; v++) {
         const fu = u / n, fv = v / n;
         const c = at(A.x + (B.x - A.x) * fu + (C.x - A.x) * fv, A.y + (B.y - A.y) * fu + (C.y - A.y) * fv, A.z + (B.z - A.z) * fu + (C.z - A.z) * fv);
@@ -70,16 +84,24 @@ export function bakeAO(geo, opts = {}) {
   const n = new THREE.Vector3(), tA = new THREE.Vector3(), tB = new THREE.Vector3(), o = new THREE.Vector3(), w = new THREE.Vector3();
   const step = cell * 0.8;
   const memo = new Map();
+  const ks = new Float64Array(P.count); // full precision: the same products as multiplying in place
+  let fresh = 0;
   for (let i = 0; i < P.count; i++) {
+    if ((i & 1023) === 1023) yield;
     n.fromBufferAttribute(Nm, i).normalize();
     const c0 = at(P.getX(i), P.getY(i), P.getZ(i));
     const key = c0 * 27 + (Math.round(n.x) + 1) * 9 + (Math.round(n.y) + 1) * 3 + (Math.round(n.z) + 1);
     let k = memo.get(key);
-    if (k === undefined) { k = shade(i); memo.set(key, k); }
+    if (k === undefined) { k = shade(i); memo.set(key, k); if ((++fresh & 7) === 0) yield; }
+    ks[i] = k;
+  }
+  // (written in steps too: the GPU copy only changes at needsUpdate, so nothing shows half shaded)
+  for (let i = 0; i < P.count; i++) {
+    if ((i & 4095) === 4095) yield;
+    const k = ks[i];
     col.setXYZ(i, col.getX(i) * k, col.getY(i) * k, col.getZ(i) * k);
   }
   col.needsUpdate = true;
-  return geo;
 
   function shade(i) {
     tA.set(Math.abs(n.y) < 0.99 ? 0 : 1, Math.abs(n.y) < 0.99 ? 1 : 0, 0).cross(n).normalize();
@@ -104,17 +126,19 @@ export function bakeAO(geo, opts = {}) {
 }
 
 // Bakes queued at load run later in small slices (Game calls runAOQueue every frame), so the shading never
-// adds to the loading time; a model's shading appears within the first second or so.
+// adds to the loading time; a model's shading appears within the first second or so. A big model is spread
+// over several frames (bakeSteps), so a slice keeps to its budget (one model used to take 120-190 ms).
 const queue = [];
+let current = null;
 export function bakeAOLater(geo, opts) {
   queue.push([geo, opts]);
 }
 /** Bakes queued models for up to budgetMs; returns how many are left. */
 export function runAOQueue(budgetMs = 6) {
   const t0 = performance.now();
-  while (queue.length && performance.now() - t0 < budgetMs) {
-    const [geo, opts] = queue.shift();
-    bakeAO(geo, opts);
+  while ((current || queue.length) && performance.now() - t0 < budgetMs) {
+    if (!current) { const [geo, opts] = queue.shift(); current = bakeSteps(geo, opts || {}); }
+    while (performance.now() - t0 < budgetMs) if (current.next().done) { current = null; break; }
   }
-  return queue.length;
+  return queue.length + (current ? 1 : 0);
 }
