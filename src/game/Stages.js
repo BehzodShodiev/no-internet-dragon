@@ -75,9 +75,9 @@ export const LEVELS = [
   },
   {
     id: 7, name: 'LANTERN HOLLOW', short: 'Hollow', stars: 3, field: 'l7', biome: 'hollow', pace: 1.24, tight: 2, time: 0.72,
-    breath: 0.75, bossCharge: 0.62, rageCrystals: 65, bossMove: 'mines', since: 20803,
+    breath: 0.75, bossCharge: 0.62, rageCrystals: 65, bossMove: 'mines', since: 20803, bosses: ['lanternmaw', 'gunship'],
     stages: [STAGE.glowcap, STAGE.sporethicket, STAGE.hollowBoss],
-    blurb: 'A hollow of giant glowing mushrooms at midnight: puffballs, spore pools, glow toads, drifters and falling spore pods.',
+    blurb: 'A hollow of giant glowing mushrooms at midnight: spore pools, glow toads, drifters, falling spore pods and the Lanternmaw.',
   },
 ];
 
