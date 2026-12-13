@@ -1,0 +1,911 @@
+{
+ "title-idle": {
+  "frames": 251,
+  "long33": 6,
+  "long50": 6,
+  "p50": 6.9,
+  "p95": 7.1,
+  "p99": 7.1,
+  "fps": 25.1,
+  "cpuUpdate": 3.86,
+  "cpuRender": 2.57,
+  "gpu": 5.82,
+  "calls": 48,
+  "triangles": 458452,
+  "programs": 87,
+  "textures": 39,
+  "geometries": 217,
+  "heapMB": 108.2,
+  "longFrames": [
+   {
+    "at": 674,
+    "ms": 70,
+    "newPrograms": 0,
+    "update": 6.7,
+    "render": 2.7
+   },
+   {
+    "at": 1813,
+    "ms": 354,
+    "newPrograms": 0,
+    "update": 0.3,
+    "render": 2.6
+   },
+   {
+    "at": 2334,
+    "ms": 97,
+    "newPrograms": 0,
+    "update": 0.3,
+    "render": 2.4
+   },
+   {
+    "at": 2792,
+    "ms": 56,
+    "newPrograms": 0,
+    "update": 0.4,
+    "render": 2.3
+   },
+   {
+    "at": 3632,
+    "ms": 424,
+    "newPrograms": 0,
+    "update": 0.4,
+    "render": 3.1
+   },
+   {
+    "at": 4771,
+    "ms": 306,
+    "newPrograms": 0,
+    "update": 0.4,
+    "render": 2.3
+   }
+  ],
+  "raster": [],
+  "raster50": 0,
+  "full": 2.76,
+  "loadMs": 8469,
+  "loadSteps": "Warming up the GPU 52 · Raking the sand 418 · Growing dragon scales 820 · Weathering rocks 295 · Shaping dunes 244 · Painting the sky 117 · Hatching the dragon 72 · Planting cacti, rolling out tanks 585 · Stirring up dust 21 · Compiling shaders 337 · Compiling: programs 2205 · Compiling: first frame (76 programs before) 879 · Compiling: cleanup (82 after) 316",
+  "deaths": 0
+ },
+ "run-start": {
+  "frames": 939,
+  "long33": 2,
+  "long50": 1,
+  "p50": 6.9,
+  "p95": 7.1,
+  "p99": 7.1,
+  "fps": 138.6,
+  "cpuUpdate": 0.44,
+  "cpuRender": 2.42,
+  "gpu": 2.49,
+  "calls": 53,
+  "triangles": 566052,
+  "programs": 87,
+  "textures": 39,
+  "geometries": 218,
+  "heapMB": 101,
+  "longFrames": [
+   {
+    "at": 5150,
+    "ms": 83,
+    "newPrograms": 0,
+    "update": 0.4,
+    "render": 2.2,
+    "cause": "page raster"
+   },
+   {
+    "at": 6060,
+    "ms": 42,
+    "newPrograms": 0,
+    "update": 0.5,
+    "render": 2,
+    "cause": "page raster"
+   }
+  ],
+  "raster": [
+   {
+    "at": 42,
+    "ms": 59
+   },
+   {
+    "at": 5067,
+    "ms": 53
+   },
+   {
+    "at": 6013,
+    "ms": 39
+   }
+  ],
+  "raster50": 2,
+  "full": 2.95,
+  "loadMs": 7609,
+  "loadSteps": "Warming up the GPU 45 · Raking the sand 418 · Growing dragon scales 928 · Weathering rocks 425 · Shaping dunes 235 · Painting the sky 107 · Hatching the dragon 63 · Planting cacti, rolling out tanks 568 · Stirring up dust 23 · Compiling shaders 334 · Compiling: programs 2476 · Compiling: first frame (76 programs before) 849 · Compiling: cleanup (82 after) 336",
+  "deaths": 0
+ },
+ "desert-noon-3d": {
+  "frames": 1694,
+  "long33": 1,
+  "long50": 1,
+  "p50": 6.9,
+  "p95": 7.1,
+  "p99": 7.1,
+  "fps": 141.1,
+  "cpuUpdate": 0.51,
+  "cpuRender": 3.06,
+  "gpu": 3.63,
+  "calls": 89,
+  "triangles": 969020,
+  "programs": 84,
+  "textures": 39,
+  "geometries": 226,
+  "heapMB": 81,
+  "longFrames": [
+   {
+    "at": 1267,
+    "ms": 76,
+    "newPrograms": 0,
+    "update": 0.5,
+    "render": 3.4,
+    "cause": "page raster"
+   }
+  ],
+  "raster": [
+   {
+    "at": 100,
+    "ms": 45
+   },
+   {
+    "at": 1187,
+    "ms": 78
+   }
+  ],
+  "raster50": 1,
+  "full": 3.23,
+  "loadMs": 7322,
+  "loadSteps": "Warming up the GPU 51 · Raking the sand 413 · Growing dragon scales 872 · Weathering rocks 289 · Shaping dunes 258 · Painting the sky 111 · Hatching the dragon 64 · Planting cacti, rolling out tanks 596 · Stirring up dust 16 · Compiling shaders 366 · Compiling: programs 2297 · Compiling: first frame (76 programs before) 738 · Compiling: cleanup (82 after) 430",
+  "deaths": 0
+ },
+ "desert-night-2d": {
+  "frames": 1703,
+  "long33": 1,
+  "long50": 1,
+  "p50": 6.9,
+  "p95": 7.2,
+  "p99": 13.9,
+  "fps": 141.9,
+  "cpuUpdate": 0.49,
+  "cpuRender": 2.71,
+  "gpu": 2.69,
+  "calls": 56,
+  "triangles": 571510,
+  "programs": 84,
+  "textures": 40,
+  "geometries": 222,
+  "heapMB": 71.5,
+  "longFrames": [
+   {
+    "at": 2330,
+    "ms": 63,
+    "newPrograms": 0,
+    "update": 0.4,
+    "render": 1.8,
+    "cause": "page raster"
+   }
+  ],
+  "raster": [
+   {
+    "at": 131,
+    "ms": 39
+   },
+   {
+    "at": 2263,
+    "ms": 70
+   }
+  ],
+  "raster50": 1,
+  "full": 2.83,
+  "loadMs": 7541,
+  "loadSteps": "Warming up the GPU 51 · Raking the sand 443 · Growing dragon scales 946 · Weathering rocks 389 · Shaping dunes 242 · Painting the sky 102 · Hatching the dragon 71 · Planting cacti, rolling out tanks 583 · Stirring up dust 20 · Compiling shaders 338 · Compiling: programs 2471 · Compiling: first frame (76 programs before) 763 · Compiling: cleanup (82 after) 332",
+  "deaths": 0
+ },
+ "desert-swarm-2d": {
+  "frames": 1623,
+  "long33": 2,
+  "long50": 2,
+  "p50": 6.9,
+  "p95": 7.1,
+  "p99": 7.1,
+  "fps": 135.2,
+  "cpuUpdate": 0.55,
+  "cpuRender": 2.41,
+  "gpu": 5.13,
+  "calls": 68,
+  "triangles": 551720,
+  "programs": 84,
+  "textures": 46,
+  "geometries": 230,
+  "heapMB": 71.2,
+  "longFrames": [
+   {
+    "at": 927,
+    "ms": 458,
+    "newPrograms": 0,
+    "update": 0.5,
+    "render": 2.2,
+    "cause": "page raster"
+   },
+   {
+    "at": 2142,
+    "ms": 271,
+    "newPrograms": 0,
+    "update": 0.6,
+    "render": 2.5,
+    "cause": "page raster"
+   }
+  ],
+  "raster": [
+   {
+    "at": 462,
+    "ms": 462
+   },
+   {
+    "at": 1865,
+    "ms": 276
+   }
+  ],
+  "raster50": 2,
+  "full": 2.51,
+  "loadMs": 7629,
+  "loadSteps": "Warming up the GPU 125 · Raking the sand 418 · Growing dragon scales 859 · Weathering rocks 293 · Shaping dunes 440 · Painting the sky 92 · Hatching the dragon 65 · Planting cacti, rolling out tanks 613 · Stirring up dust 18 · Compiling shaders 356 · Compiling: programs 2393 · Compiling: first frame (76 programs before) 819 · Compiling: cleanup (82 after) 309",
+  "deaths": 0
+ },
+ "desert-tornado-3d": {
+  "frames": 1708,
+  "long33": 0,
+  "long50": 0,
+  "p50": 6.9,
+  "p95": 7,
+  "p99": 7.1,
+  "fps": 142.2,
+  "cpuUpdate": 0.84,
+  "cpuRender": 2.8,
+  "gpu": 4.27,
+  "calls": 122,
+  "triangles": 1062739,
+  "programs": 86,
+  "textures": 39,
+  "geometries": 239,
+  "heapMB": 92.4,
+  "longFrames": [],
+  "raster": [],
+  "raster50": 0,
+  "full": 3.5,
+  "loadMs": 7373,
+  "loadSteps": "Warming up the GPU 47 · Raking the sand 409 · Growing dragon scales 794 · Weathering rocks 285 · Shaping dunes 254 · Painting the sky 90 · Hatching the dragon 67 · Planting cacti, rolling out tanks 590 · Stirring up dust 17 · Compiling shaders 378 · Compiling: programs 2470 · Compiling: first frame (76 programs before) 945 · Compiling: cleanup (82 after) 242",
+  "deaths": 0
+ },
+ "desert-stampede-3d": {
+  "frames": 1723,
+  "long33": 0,
+  "long50": 0,
+  "p50": 6.9,
+  "p95": 7,
+  "p99": 7.1,
+  "fps": 143.4,
+  "cpuUpdate": 0.58,
+  "cpuRender": 2.8,
+  "gpu": 3.66,
+  "calls": 108,
+  "triangles": 1037363,
+  "programs": 84,
+  "textures": 39,
+  "geometries": 235,
+  "heapMB": 79.9,
+  "longFrames": [],
+  "raster": [],
+  "raster50": 0,
+  "full": 2.91,
+  "loadMs": 7434,
+  "loadSteps": "Warming up the GPU 49 · Raking the sand 406 · Growing dragon scales 837 · Weathering rocks 293 · Shaping dunes 249 · Painting the sky 104 · Hatching the dragon 72 · Planting cacti, rolling out tanks 577 · Stirring up dust 17 · Compiling shaders 320 · Compiling: programs 2465 · Compiling: first frame (76 programs before) 981 · Compiling: cleanup (82 after) 273",
+  "deaths": 0
+ },
+ "desert-volley-3d": {
+  "frames": 1725,
+  "long33": 0,
+  "long50": 0,
+  "p50": 6.9,
+  "p95": 7,
+  "p99": 7.1,
+  "fps": 143.6,
+  "cpuUpdate": 0.67,
+  "cpuRender": 2.74,
+  "gpu": 2.46,
+  "calls": 112,
+  "triangles": 1008960,
+  "programs": 86,
+  "textures": 39,
+  "geometries": 235,
+  "heapMB": 93.4,
+  "longFrames": [],
+  "raster": [],
+  "raster50": 0,
+  "full": 3.09,
+  "loadMs": 7516,
+  "loadSteps": "Warming up the GPU 54 · Raking the sand 401 · Growing dragon scales 856 · Weathering rocks 327 · Shaping dunes 238 · Painting the sky 90 · Hatching the dragon 68 · Planting cacti, rolling out tanks 577 · Stirring up dust 16 · Compiling shaders 357 · Compiling: programs 2546 · Compiling: first frame (76 programs before) 948 · Compiling: cleanup (82 after) 238",
+  "deaths": 0
+ },
+ "desert-thunder-2d": {
+  "frames": 1723,
+  "long33": 0,
+  "long50": 0,
+  "p50": 6.9,
+  "p95": 7,
+  "p99": 7.1,
+  "fps": 143.6,
+  "cpuUpdate": 0.57,
+  "cpuRender": 2.46,
+  "gpu": 2.59,
+  "calls": 65,
+  "triangles": 536307,
+  "programs": 84,
+  "textures": 44,
+  "geometries": 230,
+  "heapMB": 83.8,
+  "longFrames": [],
+  "raster": [],
+  "raster50": 0,
+  "full": 2.89,
+  "loadMs": 7946,
+  "loadSteps": "Warming up the GPU 131 · Raking the sand 402 · Growing dragon scales 834 · Weathering rocks 398 · Shaping dunes 240 · Painting the sky 108 · Hatching the dragon 66 · Planting cacti, rolling out tanks 598 · Stirring up dust 24 · Compiling shaders 363 · Compiling: programs 2464 · Compiling: first frame (76 programs before) 1161 · Compiling: cleanup (82 after) 311",
+  "deaths": 0
+ },
+ "desert-teeth-3d": {
+  "frames": 1722,
+  "long33": 0,
+  "long50": 0,
+  "p50": 6.9,
+  "p95": 7,
+  "p99": 7.1,
+  "fps": 143.3,
+  "cpuUpdate": 0.56,
+  "cpuRender": 2.75,
+  "gpu": 2.48,
+  "calls": 86,
+  "triangles": 942298,
+  "programs": 84,
+  "textures": 39,
+  "geometries": 226,
+  "heapMB": 77.4,
+  "longFrames": [],
+  "raster": [],
+  "raster50": 0,
+  "full": 3.3,
+  "loadMs": 7629,
+  "loadSteps": "Warming up the GPU 113 · Raking the sand 408 · Growing dragon scales 823 · Weathering rocks 307 · Shaping dunes 255 · Painting the sky 98 · Hatching the dragon 69 · Planting cacti, rolling out tanks 603 · Stirring up dust 17 · Compiling shaders 366 · Compiling: programs 2576 · Compiling: first frame (76 programs before) 969 · Compiling: cleanup (82 after) 244",
+  "deaths": 0
+ },
+ "city-boss-3d": {
+  "frames": 1618,
+  "long33": 1,
+  "long50": 1,
+  "p50": 6.9,
+  "p95": 7,
+  "p99": 7.1,
+  "fps": 134.7,
+  "cpuUpdate": 0.75,
+  "cpuRender": 2.53,
+  "gpu": 2.29,
+  "calls": 52,
+  "triangles": 267821,
+  "programs": 84,
+  "textures": 40,
+  "geometries": 223,
+  "heapMB": 85,
+  "longFrames": [
+   {
+    "at": 7364,
+    "ms": 556,
+    "newPrograms": 0,
+    "update": 0.6,
+    "render": 2.3,
+    "cause": "page raster"
+   }
+  ],
+  "raster": [
+   {
+    "at": 294,
+    "ms": 43
+   },
+   {
+    "at": 373,
+    "ms": 88
+   },
+   {
+    "at": 6814,
+    "ms": 549
+   }
+  ],
+  "raster50": 2,
+  "full": 2.83,
+  "loadMs": 7544,
+  "loadSteps": "Warming up the GPU 45 · Raking the sand 417 · Growing dragon scales 829 · Weathering rocks 292 · Shaping dunes 267 · Painting the sky 105 · Hatching the dragon 71 · Planting cacti, rolling out tanks 588 · Stirring up dust 15 · Compiling shaders 360 · Compiling: programs 2442 · Compiling: first frame (76 programs before) 900 · Compiling: cleanup (82 after) 394",
+  "deaths": 0
+ },
+ "volcano-boss-3d": {
+  "frames": 1590,
+  "long33": 5,
+  "long50": 4,
+  "p50": 6.9,
+  "p95": 7.1,
+  "p99": 7.2,
+  "fps": 132.5,
+  "cpuUpdate": 0.71,
+  "cpuRender": 2.83,
+  "gpu": 2.82,
+  "calls": 75,
+  "triangles": 646393,
+  "programs": 84,
+  "textures": 39,
+  "geometries": 218,
+  "heapMB": 81.9,
+  "longFrames": [
+   {
+    "at": 510,
+    "ms": 49,
+    "newPrograms": 0,
+    "update": 0.5,
+    "render": 1.9,
+    "cause": "page raster"
+   },
+   {
+    "at": 1024,
+    "ms": 62,
+    "newPrograms": 0,
+    "update": 0.6,
+    "render": 2.5,
+    "cause": "page raster"
+   },
+   {
+    "at": 4122,
+    "ms": 451,
+    "newPrograms": 0,
+    "update": 0.7,
+    "render": 3.6,
+    "cause": "page raster"
+   },
+   {
+    "at": 5622,
+    "ms": 63,
+    "newPrograms": 0,
+    "update": 0.9,
+    "render": 3.2,
+    "cause": "page raster"
+   },
+   {
+    "at": 11491,
+    "ms": 257,
+    "newPrograms": 0,
+    "update": 0.8,
+    "render": 2.5,
+    "cause": "page raster"
+   }
+  ],
+  "raster": [
+   {
+    "at": 456,
+    "ms": 39
+   },
+   {
+    "at": 957,
+    "ms": 71
+   },
+   {
+    "at": 3671,
+    "ms": 450
+   },
+   {
+    "at": 5555,
+    "ms": 64
+   },
+   {
+    "at": 11229,
+    "ms": 262
+   }
+  ],
+  "raster50": 4,
+  "full": 3.06,
+  "loadMs": 7320,
+  "loadSteps": "Warming up the GPU 47 · Raking the sand 417 · Growing dragon scales 852 · Weathering rocks 300 · Shaping dunes 264 · Painting the sky 99 · Hatching the dragon 63 · Planting cacti, rolling out tanks 585 · Stirring up dust 17 · Compiling shaders 358 · Compiling: programs 2365 · Compiling: first frame (76 programs before) 869 · Compiling: cleanup (82 after) 289",
+  "deaths": 0
+ },
+ "volcano-storm-3d": {
+  "frames": 1638,
+  "long33": 3,
+  "long50": 2,
+  "p50": 6.9,
+  "p95": 7.1,
+  "p99": 7.1,
+  "fps": 136.4,
+  "cpuUpdate": 0.75,
+  "cpuRender": 3.03,
+  "gpu": 2.95,
+  "calls": 79,
+  "triangles": 651110,
+  "programs": 84,
+  "textures": 39,
+  "geometries": 221,
+  "heapMB": 78,
+  "longFrames": [
+   {
+    "at": 528,
+    "ms": 49,
+    "newPrograms": 0,
+    "update": 0.4,
+    "render": 2.8,
+    "cause": "page raster"
+   },
+   {
+    "at": 1042,
+    "ms": 70,
+    "newPrograms": 0,
+    "update": 0.6,
+    "render": 2.3,
+    "cause": "page raster"
+   },
+   {
+    "at": 4174,
+    "ms": 486,
+    "newPrograms": 0,
+    "update": 0.7,
+    "render": 3.1,
+    "cause": "page raster"
+   }
+  ],
+  "raster": [
+   {
+    "at": 474,
+    "ms": 43
+   },
+   {
+    "at": 968,
+    "ms": 73
+   },
+   {
+    "at": 3690,
+    "ms": 482
+   }
+  ],
+  "raster50": 2,
+  "full": 3.02,
+  "loadMs": 7932,
+  "loadSteps": "Warming up the GPU 53 · Raking the sand 423 · Growing dragon scales 865 · Weathering rocks 303 · Shaping dunes 259 · Painting the sky 107 · Hatching the dragon 70 · Planting cacti, rolling out tanks 604 · Stirring up dust 19 · Compiling shaders 379 · Compiling: programs 2526 · Compiling: first frame (76 programs before) 976 · Compiling: cleanup (82 after) 328",
+  "deaths": 0
+ },
+ "thornwood-3d": {
+  "frames": 1696,
+  "long33": 1,
+  "long50": 1,
+  "p50": 6.9,
+  "p95": 7,
+  "p99": 7.1,
+  "fps": 141.2,
+  "cpuUpdate": 0.52,
+  "cpuRender": 3.63,
+  "gpu": 3.95,
+  "calls": 122,
+  "triangles": 1354263,
+  "programs": 85,
+  "textures": 39,
+  "geometries": 223,
+  "heapMB": 86.2,
+  "longFrames": [
+   {
+    "at": 535,
+    "ms": 63,
+    "newPrograms": 0,
+    "update": 0.6,
+    "render": 3.2,
+    "cause": "page raster"
+   }
+  ],
+  "raster": [
+   {
+    "at": 300,
+    "ms": 37
+   },
+   {
+    "at": 469,
+    "ms": 69
+   }
+  ],
+  "raster50": 1,
+  "full": 3.31,
+  "loadMs": 7769,
+  "loadSteps": "Warming up the GPU 54 · Raking the sand 445 · Growing dragon scales 889 · Weathering rocks 408 · Shaping dunes 262 · Painting the sky 112 · Hatching the dragon 65 · Planting cacti, rolling out tanks 607 · Stirring up dust 21 · Compiling shaders 385 · Compiling: programs 2502 · Compiling: first frame (76 programs before) 880 · Compiling: cleanup (82 after) 343",
+  "deaths": 0
+ },
+ "thornwood-boss-3d": {
+  "frames": 1605,
+  "long33": 3,
+  "long50": 3,
+  "p50": 6.9,
+  "p95": 7,
+  "p99": 7.1,
+  "fps": 133.7,
+  "cpuUpdate": 0.58,
+  "cpuRender": 3.03,
+  "gpu": 4.3,
+  "calls": 122,
+  "triangles": 1353762,
+  "programs": 84,
+  "textures": 39,
+  "geometries": 221,
+  "heapMB": 77.2,
+  "longFrames": [
+   {
+    "at": 536,
+    "ms": 63,
+    "newPrograms": 0,
+    "update": 0.5,
+    "render": 2.9,
+    "cause": "page raster"
+   },
+   {
+    "at": 6759,
+    "ms": 452,
+    "newPrograms": 0,
+    "update": 1.5,
+    "render": 3.3,
+    "cause": "page raster"
+   },
+   {
+    "at": 11141,
+    "ms": 243,
+    "newPrograms": 0,
+    "update": 0.5,
+    "render": 2.5,
+    "cause": "page raster"
+   }
+  ],
+  "raster": [
+   {
+    "at": 308,
+    "ms": 39
+   },
+   {
+    "at": 469,
+    "ms": 70
+   },
+   {
+    "at": 6308,
+    "ms": 444
+   },
+   {
+    "at": 10892,
+    "ms": 253
+   }
+  ],
+  "raster50": 3,
+  "full": 4.19,
+  "loadMs": 7673,
+  "loadSteps": "Warming up the GPU 52 · Raking the sand 432 · Growing dragon scales 893 · Weathering rocks 303 · Shaping dunes 262 · Painting the sky 91 · Hatching the dragon 69 · Planting cacti, rolling out tanks 599 · Stirring up dust 19 · Compiling shaders 363 · Compiling: programs 2435 · Compiling: first frame (76 programs before) 1010 · Compiling: cleanup (82 after) 294",
+  "deaths": 0
+ },
+ "frostfall-3d": {
+  "frames": 1713,
+  "long33": 0,
+  "long50": 0,
+  "p50": 6.9,
+  "p95": 7,
+  "p99": 7.1,
+  "fps": 142.6,
+  "cpuUpdate": 0.47,
+  "cpuRender": 2.7,
+  "gpu": 2.84,
+  "calls": 87,
+  "triangles": 607854,
+  "programs": 85,
+  "textures": 40,
+  "geometries": 228,
+  "heapMB": 81.7,
+  "longFrames": [],
+  "raster": [
+   {
+    "at": -59,
+    "ms": 87
+   },
+   {
+    "at": 267,
+    "ms": 35
+   }
+  ],
+  "raster50": 1,
+  "full": 3,
+  "loadMs": 7689,
+  "loadSteps": "Warming up the GPU 52 · Raking the sand 426 · Growing dragon scales 736 · Weathering rocks 299 · Shaping dunes 421 · Painting the sky 104 · Hatching the dragon 66 · Planting cacti, rolling out tanks 602 · Stirring up dust 19 · Compiling shaders 346 · Compiling: programs 2541 · Compiling: first frame (76 programs before) 993 · Compiling: cleanup (82 after) 262",
+  "deaths": 0
+ },
+ "frostfall-boss-3d": {
+  "frames": 1653,
+  "long33": 1,
+  "long50": 1,
+  "p50": 6.9,
+  "p95": 7,
+  "p99": 7.1,
+  "fps": 137.6,
+  "cpuUpdate": 0.6,
+  "cpuRender": 2.78,
+  "gpu": 3.97,
+  "calls": 83,
+  "triangles": 619935,
+  "programs": 85,
+  "textures": 40,
+  "geometries": 224,
+  "heapMB": 91.9,
+  "longFrames": [
+   {
+    "at": 6547,
+    "ms": 438,
+    "newPrograms": 0,
+    "update": 0.5,
+    "render": 3,
+    "cause": "page raster"
+   }
+  ],
+  "raster": [
+   {
+    "at": 256,
+    "ms": 37
+   },
+   {
+    "at": 6110,
+    "ms": 434
+   }
+  ],
+  "raster50": 1,
+  "full": 2.84,
+  "loadMs": 7614,
+  "loadSteps": "Warming up the GPU 51 · Raking the sand 420 · Growing dragon scales 845 · Weathering rocks 281 · Shaping dunes 254 · Painting the sky 101 · Hatching the dragon 70 · Planting cacti, rolling out tanks 581 · Stirring up dust 16 · Compiling shaders 330 · Compiling: programs 2600 · Compiling: first frame (76 programs before) 975 · Compiling: cleanup (82 after) 288",
+  "deaths": 0
+ },
+ "harbor-boss-3d": {
+  "frames": 1599,
+  "long33": 3,
+  "long50": 3,
+  "p50": 6.9,
+  "p95": 7,
+  "p99": 7.1,
+  "fps": 133.2,
+  "cpuUpdate": 0.6,
+  "cpuRender": 2.52,
+  "gpu": 3.44,
+  "calls": 84,
+  "triangles": 409188,
+  "programs": 84,
+  "textures": 39,
+  "geometries": 224,
+  "heapMB": 90.3,
+  "longFrames": [
+   {
+    "at": 522,
+    "ms": 63,
+    "newPrograms": 0,
+    "update": 0.6,
+    "render": 2.4,
+    "cause": "page raster"
+   },
+   {
+    "at": 6814,
+    "ms": 459,
+    "newPrograms": 0,
+    "update": 0.5,
+    "render": 2.4,
+    "cause": "page raster"
+   },
+   {
+    "at": 11148,
+    "ms": 250,
+    "newPrograms": 0,
+    "update": 0.5,
+    "render": 2,
+    "cause": "page raster"
+   }
+  ],
+  "raster": [
+   {
+    "at": 258,
+    "ms": 80
+   },
+   {
+    "at": 454,
+    "ms": 49
+   },
+   {
+    "at": 6357,
+    "ms": 457
+   },
+   {
+    "at": 10893,
+    "ms": 258
+   }
+  ],
+  "raster50": 3,
+  "full": 2.94,
+  "loadMs": 7472,
+  "loadSteps": "Warming up the GPU 50 · Raking the sand 423 · Growing dragon scales 856 · Weathering rocks 267 · Shaping dunes 266 · Painting the sky 109 · Hatching the dragon 68 · Planting cacti, rolling out tanks 591 · Stirring up dust 19 · Compiling shaders 331 · Compiling: programs 2543 · Compiling: first frame (76 programs before) 783 · Compiling: cleanup (82 after) 346",
+  "deaths": 0
+ },
+ "hollow-3d": {
+  "frames": 1714,
+  "long33": 0,
+  "long50": 0,
+  "p50": 6.9,
+  "p95": 7,
+  "p99": 7.1,
+  "fps": 142.7,
+  "cpuUpdate": 0.49,
+  "cpuRender": 2.7,
+  "gpu": 3.29,
+  "calls": 78,
+  "triangles": 516761,
+  "programs": 84,
+  "textures": 40,
+  "geometries": 230,
+  "heapMB": 80.3,
+  "longFrames": [],
+  "raster": [
+   {
+    "at": 239,
+    "ms": 40
+   }
+  ],
+  "raster50": 0,
+  "full": 3.38,
+  "loadMs": 7268,
+  "loadSteps": "Warming up the GPU 46 · Raking the sand 417 · Growing dragon scales 842 · Weathering rocks 302 · Shaping dunes 249 · Painting the sky 103 · Hatching the dragon 64 · Planting cacti, rolling out tanks 612 · Stirring up dust 20 · Compiling shaders 340 · Compiling: programs 2400 · Compiling: first frame (76 programs before) 710 · Compiling: cleanup (82 after) 372",
+  "deaths": 0
+ },
+ "phone-medium": {
+  "frames": 1717,
+  "long33": 1,
+  "long50": 1,
+  "p50": 6.9,
+  "p95": 7.2,
+  "p99": 7.2,
+  "fps": 142.9,
+  "cpuUpdate": 0.49,
+  "cpuRender": 3.04,
+  "gpu": 2.06,
+  "calls": 89,
+  "triangles": 785083,
+  "programs": 84,
+  "textures": 39,
+  "geometries": 226,
+  "heapMB": 87.1,
+  "longFrames": [
+   {
+    "at": 1281,
+    "ms": 63,
+    "newPrograms": 0,
+    "update": 0.5,
+    "render": 2.7,
+    "cause": "page raster"
+   }
+  ],
+  "raster": [
+   {
+    "at": 122,
+    "ms": 40
+   },
+   {
+    "at": 1214,
+    "ms": 69
+   }
+  ],
+  "raster50": 1,
+  "full": 2.66,
+  "loadMs": 7317,
+  "loadSteps": "Warming up the GPU 51 · Raking the sand 406 · Growing dragon scales 646 · Weathering rocks 388 · Shaping dunes 262 · Painting the sky 115 · Hatching the dragon 64 · Planting cacti, rolling out tanks 588 · Stirring up dust 24 · Compiling shaders 369 · Compiling: programs 2408 · Compiling: first frame (76 programs before) 770 · Compiling: cleanup (82 after) 380",
+  "deaths": 0
+ }
+}
