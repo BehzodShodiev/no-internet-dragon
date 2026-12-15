@@ -433,7 +433,7 @@ export class Obstacles {
     if (volc) this.pteroRimC.setRGB(0.32, 0.66, 1.0);
     else this.pteroRimC.setRGB(1.0, 0.78, 0.5);
     this.pteroShade.value = volc ? 0.32 : 1;
-    this.rimBoost = volc ? 1.5 : 1;
+    this.rimBoost = volc ? 1.85 : name === 'harbor' ? 0.45 : 1;
   }
 
   reset(seed = this.seed ?? 2024) {

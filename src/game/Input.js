@@ -13,9 +13,9 @@ export class Input {
     // Game sets this: whether menus are up (keyboard users may then press focused buttons)
     this.allowUi = () => true;
     window.addEventListener('keydown', (e) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
+      if (e.code !== 'Escape' && (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement)) return;
       // Space / Enter on a keyboard-focused button press that button (menus only; in a run they're game keys)
-      if ((e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter') && this._uiFocus(e.target)) return;
+      if ((e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter') && (e.target.tagName === 'SUMMARY' || this._uiFocus(e.target))) return;
       if (JUMP.includes(e.code)) {
         e.preventDefault();
         this.jump = true;

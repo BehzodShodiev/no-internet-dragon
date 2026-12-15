@@ -1,5 +1,6 @@
 import './font.css';
 import './style.css';
+import './menus.css';
 import './gfx/fog.js'; // height fog: patches three's fog chunks before anything else loads
 import { Game } from './game/Game.js';
 

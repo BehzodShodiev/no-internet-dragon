@@ -47,7 +47,7 @@ const GradeShader = {
     uTime: { value: 0 },
     uRes: { value: new THREE.Vector2(1, 1) },
     uVignette: { value: 0.32 },
-    uGrain: { value: 0.028 },
+    uGrain: { value: 0.012 },
     uCA: { value: 0.006 },
     uHaze: { value: 0 },
     uHorizon: { value: 0.5 },
@@ -173,7 +173,7 @@ export class Renderer {
     this.scene = scene;
     this.camera = camera;
     this.light = light;
-    this._buildComposer();
+    // Game sets the saved preset immediately after setup. Build only that chain.
   }
 
   _buildComposer() {
@@ -190,10 +190,18 @@ export class Renderer {
     const size = this.renderer.getDrawingBufferSize(new THREE.Vector2());
     const rt = new THREE.WebGLRenderTarget(Math.max(1, size.x), Math.max(1, size.y), { type: THREE.HalfFloatType, depthBuffer: false });
     const composer = new EffectComposer(this.renderer, rt);
+    // Size in physical pixels. Keep pixel ratio fixed to avoid resizing every pass twice.
+    composer.setPixelRatio(1);
     this.scenePass = new ScenePass(this.scene, this.camera, q.msaa);
     composer.addPass(this.scenePass);
     this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x / 2, size.y / 2), 0.42, 0.5, 1.7);
     this.bloom.enabled = q.bloom;
+    // EffectComposer overwrites the constructor resolution on resize. Keep bloom targets
+    // smaller on Medium, including after a dynamic resolution change.
+    if (q === QUALITY.medium) {
+      const resize = this.bloom.setSize.bind(this.bloom);
+      this.bloom.setSize = (w, h) => resize(Math.max(32, w * 0.75), Math.max(32, h * 0.75));
+    }
     composer.addPass(this.bloom);
     this.grade = new ShaderPass(new THREE.RawShaderMaterial(GradeShader));
     composer.addPass(this.grade);
@@ -204,7 +212,21 @@ export class Renderer {
     this.resize();
   }
 
+  applyEffects() {
+    const fx = this.effects;
+    this.bloom.enabled = this.quality.bloom && fx.bloom;
+    this.grade.uniforms.uGrain.value = fx.grain ? 0.012 : 0;
+    // Keep the light and shader layout stable. A zero intensity removes the shadow contribution.
+    this.light.shadow.intensity = fx.shadows ? 1 : 0;
+    this.light.shadow.autoUpdate = fx.shadows;
+    if (!this.light.shadow.map) this.light.shadow.needsUpdate = true;
+  }
+
   setQuality(name) {
+    if (this.composer && name === this.qualityName) {
+      this.resize();
+      return;
+    }
     this.qualityName = name;
     this.quality = QUALITY[name];
     const q = this.quality;
@@ -224,6 +246,7 @@ export class Renderer {
       if (this.light.shadow.map) {
         this.light.shadow.map.dispose();
         this.light.shadow.map = null;
+        this.light.shadow.needsUpdate = true;
       }
     }
     if (this.scene) this._buildComposer();
@@ -235,13 +258,16 @@ export class Renderer {
     let pr = Math.min(dpr * (q.ss || 1), q.pr);
     if (q.ss && w * h * pr * pr > MAX_PX) pr = Math.max(Math.sqrt(MAX_PX / (w * h)), Math.min(dpr, QUALITY.high.pr));
     pr *= this.scale;
-    this.renderer.setPixelRatio(pr);
-    this.renderer.setSize(w, h, false);
+    if (this.width !== w || this.height !== h || this.renderer.getPixelRatio() !== pr) {
+      this.renderer.setDrawingBufferSize(w, h, pr);
+      this.width = w;
+      this.height = h;
+    }
     if (this.composer) {
-      this.composer.setPixelRatio(pr);
-      this.composer.setSize(w, h);
-      this.grade.uniforms.uRes.value.set(w * pr, h * pr);
-      this.fxaa?.uniforms.resolution.value.set(1 / (w * pr), 1 / (h * pr));
+      const width = Math.max(1, Math.floor(w * pr)), height = Math.max(1, Math.floor(h * pr));
+      this.composer.setSize(width, height);
+      this.grade.uniforms.uRes.value.set(width, height);
+      this.fxaa?.uniforms.resolution.value.set(1 / width, 1 / height);
     }
     this.aspect = w / h;
   }
@@ -308,6 +334,17 @@ export class Renderer {
     this.wantPreset = null;
     this.scale = name === this.qualityName ? this.scale : 0.9;
     this.setQuality(name);
+  }
+
+  // A very fast display (or an uncapped browser) can queue frames faster than the
+  // GPU consumes them. Poll the existing timer queries without blocking the CPU.
+  // Always let a frame through after 12 ms, even if queries are unavailable or delayed.
+  frameDue(elapsed) {
+    if (elapsed >= 12) return true;
+    if (elapsed < 4) return false;
+    if (this.gpuPending.length < 3) return true;
+    this._pollGpu();
+    return this.gpuPending.length < 3;
   }
 
   _pollGpu() {

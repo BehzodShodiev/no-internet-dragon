@@ -1,9 +1,7 @@
-// Modes beyond the three levels, each with its own board:
-//   WORLD TOUR: one endless run through all three worlds (Desert, then Night City, then the Volcano, each
-//   ending with its boss), looping faster each time.
+// World Tour follows every level in order and repeats. Keep its original leaderboard field.
 //   BOSS RUSH: every boss back to back, each in its own world and tougher than the last, with the Crystal
 //   Rush between them to refill; the breath starts full and fast kills earn a time bonus.
-// A mode's stages carry their world (1-7; World Tour visits the first three). Entering a stage in another world switches the game's level
+// A mode's stages carry their world (1-7). Entering a stage in another world switches the game's level
 // settings to that world's (Game._switchWorld), so pace, rules, biome and bosses all follow the world.
 import { LEVELS, STAGE } from './Stages.js';
 
@@ -12,12 +10,9 @@ const W = (st, world, extra = {}) => ({ ...st, world, ...extra });
 export const MODES = {
   tour: {
     id: 'tour', name: 'WORLD TOUR', short: 'Tour', field: 'tour',
-    blurb: 'All three worlds in one run: the Desert, Night City, then the Volcano, each ending with its boss.',
-    stages: [
-      W(STAGE.desert, 1), W(STAGE.army, 1), W(STAGE.boss, 1),
-      W(STAGE.city, 2), W(STAGE.siege, 2), W(STAGE.cityBoss, 2),
-      W(STAGE.ashlands, 3), W(STAGE.inferno, 3), W(STAGE.volcanoBoss, 3),
-    ],
+    blurb: 'All seven worlds in one run, each ending with its own boss.',
+    stages: LEVELS.flatMap((level) => level.stages.map((stage) =>
+      W(stage, level.id, stage.boss ? { bossId: level.biome === 'volcano' ? 'stormwing' : level.bosses?.[0] || 'gunship' } : {}))),
   },
   rush: {
     id: 'rush', name: 'BOSS RUSH', short: 'Rush', field: 'rush', breathFull: true, timeBonus: true,

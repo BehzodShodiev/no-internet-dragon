@@ -118,7 +118,7 @@ function neonMaterial() {
         float inside = step(0.0, inner.x) * step(0.0, inner.y) * step(inner.x, isz.x) * step(inner.y, isz.y);
         float letters = inside * step(gl.x, 0.8) * step(gl.y, 0.8) * step(0.42, nh(gi * 7.13 + cell * 1.31 + vSeed));
         float lit = max(border, letters * 0.85);
-        gl_FragColor = vec4(vCol * lit * uGlow + vec3(0.025) * (1.0 - lit), 1.0);
+        gl_FragColor = vec4(vCol * lit * uGlow * (1.0 - 0.55 * smoothstep(18.0, 65.0, vFogDepth)) + vec3(0.025) * (1.0 - lit), 1.0);
         #include <fog_fragment>
       }`,
   });

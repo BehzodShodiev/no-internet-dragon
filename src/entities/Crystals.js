@@ -11,6 +11,17 @@ export class Crystals {
     this.mat = new THREE.MeshStandardMaterial({
       color: 0x9fffe0, emissive: 0x2dffb0, emissiveIntensity: 3.4, roughness: 0.15, metalness: 0.1, flatShading: true,
     });
+    // A dark teal edge on snow, in the same instanced draw. Reuse the same program in every world.
+    this.snow = { value: 0 };
+    this.mat.onBeforeCompile = (s) => {
+      s.uniforms.uSnow = this.snow;
+      s.vertexShader = 'varying vec3 facet;\n' + s.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\n facet = abs(position) / vec3(0.192, 0.384, 0.192);');
+      s.fragmentShader = 'uniform float uSnow; varying vec3 facet;\n' + s.fragmentShader.replace('#include <opaque_fragment>', `
+        float edge = 1.0 - smoothstep(0.02, 0.095, min(facet.x, min(facet.y, facet.z)));
+        outgoingLight = mix(outgoingLight, vec3(0.01,0.13,0.19), edge * uSnow);
+        #include <opaque_fragment>`);
+    };
     this.mesh = new THREE.InstancedMesh(g, this.mat, MAX);
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.mesh.frustumCulled = false;

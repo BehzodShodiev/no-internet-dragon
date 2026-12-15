@@ -253,7 +253,18 @@ export class Dragon {
     });
     this.ivoryMat = new THREE.MeshStandardMaterial({ color: 0xe9dfc6, roughness: 0.45, metalness: 0 });
     // the Rex's Pixel look: plain painted cubes
-    if (this.variant === 'rex') this.voxelMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0 });
+    if (this.variant === 'rex') {
+      this.voxelMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0 });
+      // Pick up the cool light from the Hollow on the silhouette, even without bloom.
+      this.moonlight = { value: 0 };
+      this.voxelMat.onBeforeCompile = (s) => {
+        s.uniforms.uMoonlight = this.moonlight;
+        s.fragmentShader = 'uniform float uMoonlight;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', `
+          #include <emissivemap_fragment>
+          float rim = 1.0 - abs(dot(normal, normalize(vViewPosition)));
+          totalEmissiveRadiance += vec3(0.13, 0.33, 0.57) * (0.09 + rim * rim) * uMoonlight;`);
+      };
+    }
     if (this.detail === 'hd') {
       // teeth and claws carry their own colours (ivory teeth, dark horn claws); pupils and nostrils are glossy black
       this.ivoryMat.color.set(0xffffff);

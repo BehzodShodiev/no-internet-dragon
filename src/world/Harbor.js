@@ -94,7 +94,7 @@ function crateGeo(s, color = 0xa87a4a) {
 /** A gantry crane over the quay (origin on its landward rail; legs on both rails, boom out over the sea, toward -z). */
 export function buildCrane(seed) {
   const rand = mulberry32(seed);
-  const RED = 0xb8342a, WHITE = 0xe4ded2, DARK = 0x2e2a28;
+  const RED = 0x8c5043, WHITE = 0xe4ded2, DARK = 0x2e2a28;
   const span = CRANE_RAILS[0] - CRANE_RAILS[1]; // 6 between the rails
   const parts = [];
   const H = 14;
@@ -344,7 +344,7 @@ export class Harbor {
     wing.quadraticCurveTo(-0.18, 0.55, -0.26, 0.04);
     wing.lineTo(0, 0);
     const wg = new THREE.ShapeGeometry(wing, 8).rotateX(Math.PI / 2); // spans +z
-    this.gullWing = tint(wg, (x, y, z, c) => c.set(0x9aa2ac).lerp(new THREE.Color(0x1a1a1c), THREE.MathUtils.smoothstep(z, 0.9, 1.15)));
+    this.gullWing = tint(wg, (x, y, z, c) => c.set(0x5c687d).lerp(new THREE.Color(0x1a1a1c), THREE.MathUtils.smoothstep(z, 0.9, 1.15)));
   }
 
   makeCrates() {

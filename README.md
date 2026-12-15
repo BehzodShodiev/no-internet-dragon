@@ -2,7 +2,7 @@
 
 A realistic take on the classic offline runner. A giant crystal-backed lizard runs, jumps, ducks and smashes its way through seven levels (a desert army outpost, a city at night, a volcano fortress, an old jungle, a snowy mountain pass, a cargo harbour by the sea and a hollow of glowing mushrooms at midnight), each ending in a boss fight. You can switch between the classic side-scrolling **2D** view and a third-person **3D** view at any moment, even mid-run. New players start in 2D; a few seconds into each of their first three runs a hint at the bottom offers 3D (V, or the 3D button), until they have switched once.
 
-Everything is generated in code: the creature, textures, terrain, sky and sound. The game downloads no assets and plays fully offline.
+The game generates the creatures, textures, terrain, sky and sound in code. The portrait sheet is rendered from those models during development. All assets ship with the game for offline play.
 
 ## Run it
 
@@ -14,7 +14,7 @@ npm run dev          # http://localhost:5173
 | Command | Output |
 | --- | --- |
 | `npm run build` | `dist/`: static site with a service worker, so after one visit it also works with no connection |
-| `npm run build:single` | `dist-single/index.html`: one self-contained file (about 200 KB gzipped) you can double-click with no server and no internet |
+| `npm run build:single` | `dist-single/index.html`: one self-contained file (about 380 KB gzipped) you can double-click with no server and no internet |
 | `npm run preview` | serves `dist/` locally |
 
 The game needs a browser with WebGL 2 (any current Chrome, Edge, Firefox or Safari).
@@ -30,18 +30,22 @@ The game needs a browser with WebGL 2 (any current Chrome, Edge, Firefox or Safa
 | Kaiju Rage (when the rage meter is full) | `R` / `G` | rage button (appears when ready) |
 | Switch 2D / 3D | `V` / `C` | 2D/3D toggle (top left) |
 | Pause menu (resume, restart, settings, quit to title) | `P` / `Esc` (the game also pauses when its window loses focus) | pause button |
-| Settings (music and effect volumes, graphics, reduce motion and flashes, the controls, Bootcamp again) | gear button | gear button |
+| Settings (audio, graphics and accessibility) | title gear or Pause → Settings | title gear or Pause → Settings |
 | Back to the title (game over) | `Esc` | Main menu button |
 | Mute | `M` | speaker button |
-| Graphics quality | `Q` | quality button |
+| Graphics quality | `Q` | Settings → Graphics |
 | Company leaderboard | `L` | trophy button |
-| Pick a level (title / game over) | `1` `2` `3`, or `←` `→` on the title | level cards / buttons |
+| Pick a level (title / game over) | `1`–`7`, or `←` `→` on the title | level cards / buttons |
 | Pick a skin (title / game over) | `K` | colour swatches |
-| Monsters panel (title / game over) | `B` | Monster button |
+| Monsters and skins | `B` | Monster button on the title screen or inside Run details |
+
+**Choosing a run.** Select a landscape to preview the world. Run shows the chosen destination. Open Monsters to view your character from all sides, select a skin or expand an attack name for its controls. On smaller screens, tap Missions to expand the list. After a run, open Run details for the score breakdown, leaderboard and level shortcuts.
+
+**Graphics.** Auto adapts resolution to the GPU. The settings for bloom and dynamic shadows can turn effects off within the active preset. Low and Very Low skip bloom and Very Low also skips dynamic shadows. Dust and sparks, film grain and camera shake can each be switched off. Reduce motion also stops the showroom orbit, weather particles and boss camera movement. These preferences stay on the device.
 
 **Kaiju Bootcamp.** A player's very first run, on the Desert, opens with a guided stretch: a cactus, a pair, a pterodactyl to duck, a high one to run under, a watchtower to smash, a crystal arc and a cluster to burn with a full breath, one at a time. As each comes close, time slows and a big prompt says what to press, until you do it (or 3 seconds pass). A mistake doesn't end the run: the obstacle breaks with "Again!" and comes back once. Then "BOOTCAMP COMPLETE" and the real level starts from zero: nothing scored, collected or smashed in Bootcamp counts or is posted. Settings can turn it on again for the next Desert run (`src/game/Bootcamp.js`).
 
-**World Tour and Boss Rush** (`src/game/Modes.js`, cards under the Daily card, each with its own board tab). **World Tour** is one endless run through all three worlds: the Desert Outpost and its gunship, then Night City and the Dreadnought, then the Volcano Fortress and the Inferno Gunship, looping faster each time; every world ends with its boss. The world changes in a flash of dust during the Crystal Rush after each boss, and the pace, rules and bosses become that world's. **Boss Rush** is every boss back to back (Desert gunship, Dreadnought, City gunship, Inferno gunship, wild Storm Wing, the Ironhorn, the Aurora Serpent, then round again, each tougher than the last), each in its own world, with the Crystal Rush between them and the breath full for every fight; a boss downed in under a minute earns a time bonus of 20 points a second left (times the multiplier).
+**World Tour and Boss Rush** (`src/game/Modes.js`, cards under the Daily card, each with its own board tab). **World Tour** now covers all seven worlds in order. Each ends with a signature fight (gunship, Dreadnought, wild Storm Wing, Ironhorn, Aurora Serpent, Tidewarden and Lanternmaw). The tour loops faster after Lantern Hollow. Existing Tour records stay on the same board. The world changes in a flash of dust during the Crystal Rush after each boss, and the pace, rules and bosses become that world's. **Boss Rush** is every boss back to back (Desert gunship, Dreadnought, City gunship, Inferno gunship, wild Storm Wing, the Ironhorn, the Aurora Serpent, Tidewarden and Lanternmaw, then round again, each tougher than the last), each in its own world, with the Crystal Rush between them and the breath full for every fight; a boss downed in under a minute earns a time bonus of 20 points a second left (times the multiplier).
 
 **Daily Challenge.** The DAILY card on the title plays today's challenge: one seeded run a day for the whole company (days change at 00:00 UTC). The day picks the level, a featured monster (locked ones too, for that day) and a modifier: **Turbo** (15% faster), **Glass Cannon** (breath charges twice as fast, no Kaiju Rage), **Night Run**, **Tight Squeeze** (tighter gaps, tougher bosses) or **Crystal Fever** (Rage fills twice as fast). Everyone gets the same seed and as many attempts as they like; the best counts on the **Daily** tab of the leaderboard, which only shows today's scores. Picking a level or going back to the menu returns to your own level and monster. Playing on 7 days earns the Daily Habit trophy (`src/game/Daily.js`).
 
@@ -156,7 +160,7 @@ Names are original: the roster and skins avoid film-franchise names (internal id
 
 ## Company leaderboard
 
-When the game is opened as a shared claude.ai artifact, it shows a live leaderboard of everyone in the organization: top five on the title screen, your rank and nearby players on the game-over screen, the full top 50 behind the trophy button, and a "next to beat" chip during a run that cheers when you overtake a colleague.
+When the game is opened as a shared claude.ai artifact, it shows a live leaderboard of everyone in the organization: top five on wide title screens, your rank and nearby players in Run details, the full top 50 behind the trophy button, and a "next to beat" chip during a run that cheers when you overtake a colleague.
 
 - Players are identified by their claude.ai account. Each row stores only the player's opaque id and their best score on each level (`best` for the Desert, which predates levels, then `l2` to `l5`); names and photos are looked up when the board is drawn, so nobody types a name and nobody can post as someone else.
 - Each player can write only their own row. The artifact's owner can remove any row.

@@ -97,15 +97,19 @@
 
     <section id="title-screen" class="hidden">
       <div class="card">
-        <div class="dino" id="dino-icon" aria-hidden="true"></div>
+        <div class="brand"><span class="dino" id="dino-icon" aria-hidden="true"></span>No Internet Dragon</div>
         <h1>No internet? Go stomp.</h1>
-        <p class="try">While the connection is down:</p>
-        <ul>
-          <li>Stomp through a desert outpost</li>
-          <li>Smash a city at night</li>
-          <li>Outrun a volcano fortress</li>
-        </ul>
-        <p class="err">PLAYS FULLY OFFLINE</p>
+        <button id="btn-start" class="primary">
+          <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
+          <span id="run-label">Run</span><kbd>Space</kbd>
+        </button>
+        <div class="monster-line">
+          <button id="btn-monsters" class="monster-btn" type="button" title="Monsters and skins (B)">
+            <span class="lbl">MONSTER</span><b id="monster-name">Kaiju</b><span class="chev" aria-hidden="true">›</span>
+          </button>
+          <span id="selected-best"></span>
+          <span class="wallet" id="wallet" title="Crystals to spend on skins"><span class="gem" aria-hidden="true"></span><b>0</b></span>
+        </div>
         <div class="levels" id="levels" role="radiogroup" aria-label="Level"></div>
         <p class="lvl-blurb" id="lvl-blurb"></p>
         <button id="btn-daily" class="daily-card" type="button" title="Today's Daily Challenge">
@@ -114,38 +118,13 @@
           <span class="dc-best" id="daily-best"></span>
         </button>
         <div class="modes">
-          <button id="btn-tour" class="mode-card" type="button"><b>WORLD TOUR</b><small>All three worlds in one run</small><span class="mc-best" id="tour-best"></span></button>
-          <button id="btn-rush" class="mode-card" type="button"><b>BOSS RUSH</b><small>Every boss back to back</small><span class="mc-best" id="rush-best"></span></button>
+          <button id="btn-tour" class="mode-card" type="button"><b>WORLD TOUR</b><small>All seven worlds in one run</small><span class="mc-best" id="tour-best"></span></button>
+          <button id="btn-rush" class="mode-card" type="button"><b>BOSS RUSH</b><small>9 fights in a row</small><span class="mc-best" id="rush-best"></span></button>
         </div>
-<div class="missions in-card" aria-label="Missions">
+        <div class="missions in-card" aria-label="Missions">
           <button class="mi-head" type="button" aria-expanded="false"><b>MISSIONS</b><span class="mi-lvl">KAIJU LV <b class="mi-level">1</b></span><span class="mi-bar"><i></i></span><span class="mi-xp"></span><span class="mi-chev" aria-hidden="true">›</span></button>
           <ol class="mi-list"></ol>
         </div>
-        <div class="skins-row">
-          <div class="monster-line">
-            <button id="btn-monsters" class="monster-btn" type="button" title="Monsters (B)">
-              <span class="lbl">MONSTER</span><b id="monster-name">Kaiju</b><span class="chev" aria-hidden="true">›</span>
-            </button>
-            <div class="skins" id="skins" role="radiogroup" aria-label="Skin"></div>
-            <span class="wallet" id="wallet" title="Crystals to spend on skins (locked swatches)"><span class="gem" aria-hidden="true"></span><b>0</b></span>
-          </div>
-          <p class="skin-info" id="skin-info"></p>
-          <button class="skin-buy" id="skin-buy" type="button" hidden></button>
-        </div>
-        <button id="btn-start" class="primary">
-          <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
-          Run
-          <kbd>Space</kbd>
-        </button>
-        <p class="tips"><span class="gem" aria-hidden="true"></span><span><b>Smash</b> through cacti, tanks and whole buildings. Jump what's too solid, and bat missiles back at the gunship. Grab crystals for a ×5 combo and <b>Kaiju Rage</b>.</span></p>
-        <dl class="keys">
-          <div><dt><kbd>Space</kbd> <kbd>↑</kbd></dt><dd>Jump (hold for higher)</dd></div>
-          <div><dt><kbd>→</kbd> <kbd>D</kbd></dt><dd>Smash</dd></div>
-          <div><dt><kbd>↓</kbd></dt><dd>Duck / fast fall</dd></div>
-          <div><dt><kbd>F</kbd></dt><dd>Breath attack when charged</dd></div>
-          <div><dt><kbd>V</kbd></dt><dd>Switch 2D / 3D view</dd></div>
-          <div><dt><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>K</kbd></dt><dd>Level · skin</dd></div>
-        </dl>
         <p class="online" id="online-status"></p>
       </div>
       <div class="title-side">
@@ -164,44 +143,55 @@
 
     <section id="gameover" class="hidden">
       <div class="over-title">G A M E&nbsp;&nbsp;O V E R</div>
-      <button id="btn-restart" class="restart" aria-label="Run again">
-        <svg viewBox="0 0 48 48"><path d="M24 8a16 16 0 1 0 15.5 20h-4.2A12 12 0 1 1 24 12c3.3 0 6.3 1.4 8.5 3.5L26 22h14V8l-4.7 4.7A15.9 15.9 0 0 0 24 8z" /></svg>
-      </button>
-      <div class="over-levels" id="over-levels" role="group" aria-label="Run a level"></div>
-      <div class="over-monster">
-        <button id="btn-monsters-over" class="monster-btn" type="button" title="Monsters (B)">
-          <span class="lbl">MONSTER</span><b id="monster-name-over">Kaiju</b><span class="chev" aria-hidden="true">›</span>
-        </button>
-        <div class="skins over-skins" id="over-skins" role="radiogroup" aria-label="Skin"></div>
-        <div class="over-shop"><span class="wallet" id="wallet-over" title="Crystals to spend on skins"><span class="gem" aria-hidden="true"></span><b>0</b></span><button class="skin-buy" id="skin-buy-over" type="button" hidden></button></div>
-      </div>
       <div class="stats">
         <div><span>SCORE</span><b id="final-score">00000</b></div>
         <div><span>BEST</span><b id="final-best">00000</b></div>
       </div>
       <div id="new-best" class="hidden">NEW HIGH SCORE</div>
-      <div id="over-break" class="over-break" aria-label="Score breakdown"></div>
+      <div class="over-actions">
+        <button id="btn-restart" class="restart" aria-label="Run again">
+          <svg viewBox="0 0 48 48"><path d="M24 8a16 16 0 1 0 15.5 20h-4.2A12 12 0 1 1 24 12c3.3 0 6.3 1.4 8.5 3.5L26 22h14V8l-4.7 4.7A15.9 15.9 0 0 0 24 8z" /></svg>
+          Run again
+        </button>
+        <button id="btn-menu-over" class="over-menu" type="button">Main menu</button>
+      </div>
       <div id="over-next" class="over-next hidden"></div>
       <div id="over-xp" class="over-xp hidden" aria-label="Kaiju XP and missions"></div>
-      <p id="over-stats" class="over-stats"></p>
-      <div id="over-board" class="over-board hidden">
-        <div id="over-rank" class="over-rank"></div>
-        <ol class="board-list"></ol>
-        <p class="board-status"></p>
-      </div>
-      <button id="btn-menu-over" class="over-menu" type="button">Main menu</button>
-      <p class="hint">Press <kbd>Space</kbd> or tap to run again · <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> to switch level · <kbd>Esc</kbd> menu</p>
+      <details id="over-details">
+        <summary>Run details &amp; change level</summary>
+        <div id="over-break" class="over-break" aria-label="Score breakdown"></div>
+        <p id="over-stats" class="over-stats"></p>
+        <div id="over-board" class="over-board hidden">
+          <div id="over-rank" class="over-rank"></div>
+          <ol class="board-list"></ol>
+          <p class="board-status"></p>
+        </div>
+        <div class="over-levels" id="over-levels" role="group" aria-label="Run a level"></div>
+        <div class="over-monster">
+          <button id="btn-monsters-over" class="monster-btn" type="button" title="Monsters (B)">
+            <span class="lbl">MONSTER</span><b id="monster-name-over">Kaiju</b><span class="chev" aria-hidden="true">›</span>
+          </button>
+          <div class="skins over-skins" id="over-skins" role="radiogroup" aria-label="Skin"></div>
+          <div class="over-shop"><span class="wallet" id="wallet-over" title="Crystals to spend on skins"><span class="gem" aria-hidden="true"></span><b>0</b></span><button class="skin-buy" id="skin-buy-over" type="button" hidden></button></div>
+        </div>
+        <p class="hint">Press <kbd>Space</kbd> to run again · <kbd>1–7</kbd> to switch level · <kbd>Esc</kbd> menu</p>
+      </details>
     </section>
 
-    <section id="monsters" class="hidden" aria-label="Monsters">
+    <section id="monsters" class="hidden" role="dialog" aria-label="Monsters and skins">
       <div class="board-panel monsters-panel">
         <header>
-          <h2>Monsters</h2>
+          <h2>Monsters &amp; skins</h2>
           <button id="btn-monsters-close" class="btn icon" aria-label="Close monsters">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
           </button>
         </header>
-        <p class="mon-intro">Earn new monsters by playing. Goals count across all your runs, on any level.</p>
+        <div class="wardrobe">
+          <b id="outfit-name"></b>
+          <div class="skins" id="skins" role="radiogroup" aria-label="Skin"></div>
+          <p class="skin-info" id="skin-info"></p>
+          <button class="skin-buy" id="skin-buy" type="button" hidden></button>
+        </div>
         <div class="mon-grid" id="mon-grid"></div>
       </div>
     </section>
@@ -228,6 +218,7 @@
           Resume
         </button>
         <button id="btn-restart-run" class="menu-btn" type="button">Restart run</button>
+        <div class="audio-toggles"><button class="menu-btn" id="pause-sound">Sound</button><button class="menu-btn" id="pause-music">Music</button></div>
         <button id="btn-settings-pause" class="menu-btn" type="button">Settings</button>
         <button id="btn-quit" class="menu-btn" type="button">Quit to title</button>
       </div>
@@ -246,6 +237,11 @@
           <label for="set-music">Music volume</label><input type="range" id="set-music" min="0" max="100" step="5" />
           <label for="set-sfx">Sound effects</label><input type="range" id="set-sfx" min="0" max="100" step="5" />
           <label for="set-quality">Graphics</label><select id="set-quality"></select>
+          <label for="set-bloom">Bloom</label><input type="checkbox" id="set-bloom" />
+          <label for="set-shadows">Dynamic shadows</label><input type="checkbox" id="set-shadows" />
+          <label for="set-particles">Dust and sparks</label><input type="checkbox" id="set-particles" />
+          <label for="set-grain">Film grain</label><input type="checkbox" id="set-grain" />
+          <label for="set-shake">Camera shake</label><input type="checkbox" id="set-shake" />
           <label for="set-motion">Reduce motion and flashes</label><input type="checkbox" id="set-motion" />
         </div>
         <h3 class="set-keys-h">Controls</h3>
@@ -258,6 +254,7 @@
           <dt><kbd>V</kbd></dt><dd>2D or 3D view</dd>
           <dt><kbd>P</kbd> <kbd>Esc</kbd></dt><dd>Pause</dd>
           <dt><kbd>M</kbd> <kbd>N</kbd></dt><dd>Sound, music on or off</dd>
+          <dt><kbd>1–7</kbd></dt><dd>Pick a level</dd>
           <dt><kbd>B</kbd> <kbd>L</kbd> <kbd>K</kbd></dt><dd>Monsters, leaderboard, next skin</dd>
         </dl>
         <button id="btn-tutorial" class="menu-btn set-tutorial" type="button">Play Bootcamp again on the next Desert run</button>

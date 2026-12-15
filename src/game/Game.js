@@ -35,7 +35,7 @@ import { City } from '../world/City.js';
 import { Volcano } from '../world/Volcano.js';
 import { Jungle } from '../world/Jungle.js';
 import { Frost } from '../world/Frost.js';
-import { Harbor } from '../world/Harbor.js';
+import { Harbor, QUAY_EDGE } from '../world/Harbor.js';
 import { Hollow } from '../world/Hollow.js';
 import { Debris } from '../world/Debris.js';
 import { Blasts } from '../world/Blasts.js';
@@ -192,6 +192,10 @@ export class Game {
       view: store.get('dragon.view', '2d'), // new players start in the classic 2D view (a hint offers 3D)
       quality: ['auto', 'veryhigh', 'high', 'medium', 'low', 'verylow'].includes(store.get('dragon.quality', 'auto')) ? store.get('dragon.quality', 'auto') : 'auto',
     };
+    this.effects = {};
+    for (const key of ['bloom', 'shadows', 'particles', 'grain', 'shake']) {
+      this.effects[key] = store.get('dragon.fx.' + key, 'on') === 'on';
+    }
     this.boxes = Array.from({ length: 8 }, () => new Float32Array(4));
     const params = new URLSearchParams(location.search);
     this.debug = params.has('debug');
@@ -525,6 +529,9 @@ export class Game {
     this.hud.renderTrophies(this.progress, (t) => trophyProgress(this.progress, t));
     if (want !== this.hud.isMonstersOpen()) this.audio.ui(want ? 'open' : 'close');
     this.hud.showMonsters(want);
+    this.rig.showroom = want;
+    if (want) document.getElementById('btn-monsters-close').focus({ preventScroll: true });
+    document.body.classList.toggle('showroom', want);
   }
 
   /** Picks a level (on the title screen the world behind the menu changes with it). */
@@ -684,11 +691,13 @@ export class Game {
     const step = async (p, text) => { mark(text); this.hud.loading(p, text); await nextFrame(); };
     await step(0.05, 'Warming up the GPU…');
     this.renderer = new Renderer(this.canvas);
+    this.renderer.effects = this.effects;
     if (new URLSearchParams(location.search).has('perf')) this.perf = new PerfMonitor(this.renderer);
     const scene = (this.scene = new THREE.Scene());
     this.camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.3, 6000);
     this.rig = new CameraRig(this.camera);
     this.rig.reducedMotion = this.reducedMotion;
+    document.body.classList.toggle('reduce-motion', this.reducedMotion);
     this.rig.mode = this.settings.view;
     this.rig.raw = this.rig.blend = this.settings.view === '3d' ? 1 : 0;
     this.rig.intro = 1;
@@ -1032,12 +1041,13 @@ export class Game {
     inp.on('duck', () => { if (this.state === 'title') this.audio.init(); });
     inp.on('breath', () => this._breath());
     inp.on('rage', () => this._triggerRage());
-    // on the title screen → / ← and 1-4 pick the level; in a run → smashes
+    // on the title screen → / ← and 1-7 pick the level; in a run → smashes
     inp.on('smash', () => (this.state === 'title' ? this.selectLevel(this.levelIndex + 1) : this._smash()));
     inp.on('prev', () => { if (this.state === 'title') this.selectLevel(this.levelIndex - 1); });
     // picking a level: on the title it changes the world behind the menu; on game over it starts a run there
     const pick = (i) => {
       this.audio.init();
+      if (this.hud.isMonstersOpen() || this._settingsOpen() || this.hud.isBoardOpen() || this.hud.isRevealOpen()) return;
       if (this.state === 'title') this.selectLevel(i);
       else if (this.state === 'over' && this.overT > 0.45) {
         this.selectLevel(i, true);
@@ -1063,7 +1073,9 @@ export class Game {
     this.hud.buildMonsters(MONSTERS, (id) => this.selectMonster(id), (id) => this.selectMonster(id, true));
     this.hud.buildTrophies(ACHIEVEMENTS);
     inp.on('skin', () => {
-      if (this.state === 'title' || this.state === 'over') this.selectSkin(this.monster.skins ? this._skinIndexOf(this.monster) + 1 : this.skinIndex + 1);
+      if (this.state !== 'title' && this.state !== 'over') return;
+      if (!this.hud.isMonstersOpen()) this.toggleMonsters(true);
+      this.selectSkin(this._skinIndexOf(this.monster) + 1);
     });
     this._onSkinPick = (i) => { this.audio.init(); if (this.state === 'title' || this.state === 'over') this.selectSkin(i); };
     this.hud.buildSkins(SKINS, this._onSkinPick);
@@ -1089,7 +1101,12 @@ export class Game {
     click('btn-tour', () => this.startMode('tour'));
     click('btn-rush', () => this.startMode('rush'));
     click('btn-restart', () => this._onJump());
+    document.getElementById('gameover').addEventListener('click', (e) => {
+      if (e.target.id === 'gameover') this._onJump();
+    });
     click('btn-menu-over', () => this._toTitle());
+    click('pause-sound', () => this.toggleMute());
+    click('pause-music', () => this.toggleMusic());
     click('btn-resume', () => this.togglePause(false));
     click('btn-restart-run', () => this._endFromPause('restart'));
     click('btn-quit', () => this._endFromPause('title'));
@@ -1137,6 +1154,15 @@ export class Game {
 
   _bindSettings() {
     const $ = (id) => document.getElementById(id);
+    for (const key of Object.keys(this.effects)) {
+      const input = $('set-' + key);
+      input.checked = this.effects[key];
+      input.addEventListener('change', () => {
+        this.effects[key] = input.checked;
+        store.set('dragon.fx.' + key, input.checked ? 'on' : 'off');
+        this._applyEffects();
+      });
+    }
     const sel = $('set-quality');
     for (const q of ['auto', 'veryhigh', 'high', 'medium', 'low', 'verylow']) {
       const o = document.createElement('option');
@@ -1151,6 +1177,7 @@ export class Game {
     $('set-motion').addEventListener('change', (e) => {
       this.reducedMotion = e.target.checked;
       this.rig.reducedMotion = this.reducedMotion;
+      document.body.classList.toggle('reduce-motion', this.reducedMotion);
       store.set('dragon.motion', this.reducedMotion ? 'reduce' : 'full');
     });
   }
@@ -1696,7 +1723,18 @@ export class Game {
     this.hud.setQuality(`AUTO · ${qualityLabel(name)}`);
   }
 
+  _applyEffects() {
+    const fx = this.effects;
+    this.rig.shakeEnabled = fx.shake;
+    if (!fx.shake) this.rig.shakeAmp = 0;
+    this.dust.enabled = this.sparks.enabled = fx.particles;
+    if (!fx.particles) { this.dust.clear(); this.sparks.clear(); }
+    this.renderer.applyEffects();
+    this._pausedDrawn = false;
+  }
+
   _applyQualityContent(name) {
+    this._applyEffects();
     const q = QUALITY[name];
     this.scenery.setDensity(q.density);
     if (Math.round(800 / this.terrain.cell) !== q.terrain) this.terrain.setResolution(q.terrain);
@@ -2324,6 +2362,21 @@ export class Game {
     this.renderer.setGrade(sat, contrast, g, l);
   }
 
+  // Reuse the warm particle pools. Stay off the lane and leave headroom for gameplay effects.
+  _weather(dt) {
+    const biome = this.level.biome;
+    if (biome !== 'harbor' && biome !== 'jungle' && biome !== 'frost') return;
+    if (this.sparks.count > 120 || Math.random() >= dt * (biome === 'frost' ? 22 : 10)) return;
+    const x = 4 + Math.random() * 36;
+    if (biome === 'harbor') {
+      this.sparks.emit(x, 0, QUAY_EDGE, -1, 4, 0.6, 0.85, 0.15, 0.05, 0.68, 0.88, 1, 0.7, 0.5, 5);
+    } else {
+      const leaf = biome === 'jungle';
+      this.sparks.emit(x, 2 + Math.random() * 6, -3 - Math.random() * 6, -1.3, -1, 0.6,
+        3, leaf ? 0.19 : 0.1, 0.06, leaf ? 0.72 : 0.9, 1, leaf ? 0.12 : 1, 0.8, 0.1, 0.3, 0.75);
+    }
+  }
+
   _footstep(leg, fx) {
     const x = fx * this.dragon.group.scale.x;
     const z = (leg === 0 ? 0.62 : -0.62) * this.dragon.group.scale.z;
@@ -2457,7 +2510,8 @@ export class Game {
       this.bossPending = true;
       if (this.modeRun?.breathFull) this.charge = 1; // Boss Rush: the Crystal Rush between bosses refills the breath
       const next = this._nextBoss();
-      this.hud.banner(this.modeRun?.id === 'rush' ? `BOSS ${this.bossesSeen + 1}` : 'WARNING', next.id === 'gunship' ? st.title : `${next.noun.toUpperCase()} INCOMING`, 'warn');
+      const callout = this.modeRun?.id === 'rush' ? `BOSS ${this.bossesSeen + 1}` : `${this.level.short.toUpperCase()} · BOSS INCOMING`;
+      this.hud.banner(callout, next.id === 'gunship' ? st.title : next.noun.toUpperCase(), 'warn');
       this.audio.alarm();
       return;
     }
@@ -2557,7 +2611,7 @@ export class Game {
     this.hud.banner('STAGE CLEAR', `${boss.noun.toUpperCase()} DOWN`, 'clear');
     this.audio.music?.stinger('clear');
     this.nextBossScore = Math.ceil((this.score + CFG.bossEvery) / 100) * 100;
-    this.toastAfter = { t: 2.6, text: `Next boss at ${this.nextBossScore.toLocaleString('en-US')} points` };
+    if (!this.modeRun) this.toastAfter = { t: 2.6, text: `Next boss at ${this.nextBossScore.toLocaleString('en-US')} points` };
     this.slowT = 1.1;
     this.flash = 0.35;
     this.flashColor.setRGB(1, 0.75, 0.35);
@@ -2622,6 +2676,8 @@ export class Game {
   // ------------------------------------------------------------------ main loop
   _loop(now) {
     requestAnimationFrame((t) => this._loop(t));
+    // Keep the time since the last accepted frame for both gameplay and the frame monitor.
+    if (!this.sim && !this.renderer.frameDue(now - this.last)) return;
     const realDt = Math.min(0.05, Math.max(0, (now - this.last) / 1000));
     this.last = now;
     const perf = this.perf;
@@ -2748,7 +2804,7 @@ export class Game {
         this.charge = Math.min(1, this.charge + (this.pace * dt * CFG.scoreRate * boost) / CFG.breathFill);
         if (this.charge >= 1) {
           this.audio.charged();
-          if (!this.toldReady) this.hud.toast(this.boss.active ? `Breath ready — fire at the ${this.boss.noun}! (F)` : `${this._attackLabel()} ready — press F`);
+          if (!this.toldReady) this.hud.toast(this.coarseMQ.matches ? `${this._attackLabel()} ready — tap the blue flame` : this.boss.active ? `Breath ready — fire at the ${this.boss.noun}! (F)` : `${this._attackLabel()} ready — press F`);
           this.toldReady = true;
         }
       }
@@ -2976,7 +3032,7 @@ export class Game {
     ds.vy = this.vy;
     ds.ducking = this.ducking;
     ds.running = playing && this.speed > 0.5;
-    ds.dead = this.state === 'dying' || this.state === 'over';
+    ds.dead = this.state === 'dying' || (this.state === 'over' && !this.rig.showroom);
     ds.roar = this.state === 'intro' ? smooth(0, 0.25, this.introT) * smooth(1.6, 0.9, this.introT) : 0;
     ds.breath = breathAmt;
     ds.bite = this.smashT > 0 ? 1 : 0;
@@ -3044,6 +3100,7 @@ export class Game {
     this._crystalOpts.magnet = this.rageK;
     this._crystalOpts.homeY = this.y;
     this._crystalOpts.reach = this.monster.trait === 'field' ? FIELD.reach : 9;
+    this.crystals.snow.value = this.env.biome.snow;
     this.crystals.update(dt, this.speed, this.boxes, this.state === 'running' ? n : 0, this._crystalOpts);
 
     // projectile trails and incoming-fire warnings
@@ -3156,6 +3213,7 @@ export class Game {
     if (running && this.level.time == null) this.dayT += (this.speed * dt * CFG.scoreRate) / CFG.dayLength;
     this.env.setTimeOfDay(this.dayT);
     const ground = this.speed * (this.state === 'over' ? 0 : 1);
+    if (playing && this.effects.particles && !this.reducedMotion && this.renderer.quality.density >= 0.7) this._weather(dt);
     this.dust.update(dt, ground);
     this.sparks.update(dt, ground);
     this.footprints.update(dt, this.speed);
@@ -3182,15 +3240,19 @@ export class Game {
 
     const ro = this._rigOpts;
     ro.aspect = this.renderer.aspect;
+    ro.width = this.renderer.width;
+    ro.height = this.renderer.height;
     ro.dragonY = this.y;
     ro.speed = this.speed;
     ro.rage = this.rageK;
     ro.dead = this.state === 'dying' || this.state === 'over' ? 1 : 0;
     ro.boss = this.boss.active ? 1 : 0;
+    ro.entering = this.boss.state === 'enter';
     this.rig.update(realDt, ro);
     this.env.update(realDt, this.camera, this.time, this.rig.blend);
     this.renderer.renderer.toneMappingExposure = this.env.exposure;
     this._grade(night);
+    if (this.dragon.moonlight) this.dragon.moonlight.value = this.env.biome.hol;
     // heat haze sits on the horizon line, wherever the camera pitch puts it on screen
     const dir = this.camera.getWorldDirection(this._dir);
     const tanHalf = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));

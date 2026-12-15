@@ -27,14 +27,15 @@ const KEYS = {
 for (const c of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') KEYS['Key' + c] = [c.toLowerCase(), c.charCodeAt(0)];
 
 export class Session {
-  /** opts: { w, h, dpr, mobile, bootcamp } (bootcamp: let a fresh profile get the guided first run) */
-  static async launch({ w = 1280, h = 720, dpr = 1, mobile = false, bootcamp = false } = {}) {
+  /** opts: { w, h, dpr, mobile, bootcamp, uncapped } (bootcamp: let a fresh profile get the guided first run) */
+  static async launch({ w = 1280, h = 720, dpr = 1, mobile = false, bootcamp = false, uncapped = false } = {}) {
     const chromePath = findChrome();
     if (!chromePath) throw new Error('Chrome not found: set CHROME to its path');
     const port = 9300 + Math.floor(Math.random() * 600);
     const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'cdp-prof-'));
     const proc = spawn(chromePath, [
       '--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`,
+      ...(uncapped ? ['--disable-frame-rate-limit', '--disable-gpu-vsync'] : []),
       '--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader',
       `--window-size=${w},${h}`, '--autoplay-policy=no-user-gesture-required', '--mute-audio', '--no-first-run', '--no-default-browser-check',
       '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows', 'about:blank',

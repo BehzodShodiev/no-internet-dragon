@@ -33,6 +33,7 @@ export class HUD {
     this._lastScore = -1;
     this._blink = 0;
     this._toastTimer = 0;
+    this.fireButton = document.querySelector('.tbtn.fire');
     this._popups = Array.from({ length: 16 }, () => this.el.popups.appendChild(el('div', 'popup')));
     this._popIdx = 0;
     this._warns = Array.from({ length: 4 }, () => {
@@ -96,7 +97,11 @@ export class HUD {
   setCharge(c, ready) {
     const k = c.toFixed(3);
     if (k !== this._chargeK) { this._chargeK = k; this.el.chargeFill.style.transform = `scaleX(${k})`; }
-    if (ready !== this._chargeReady) { this._chargeReady = ready; this.el.charge.classList.toggle('ready', ready); }
+    if (ready !== this._chargeReady) {
+      this._chargeReady = ready;
+      this.el.charge.classList.toggle('ready', ready);
+      this.fireButton.classList.toggle('ready', ready);
+    }
   }
 
   chargeDenied() {
@@ -212,6 +217,7 @@ export class HUD {
   /** Menus (title, game over): the in-run scoreboard, meters, touch buttons and pause button hide. */
   setMenu(on) {
     this.el.hud.classList.toggle('menu', on);
+    if (!on) this.el.title.querySelector('.card').scrollTop = 0;
   }
 
   show(name, on) {
@@ -224,6 +230,11 @@ export class HUD {
    * The score counts up (instant with reduced motion), the breakdown rows come in one by one.
    */
   gameOver(score, best, isBest, stats, extra = {}) {
+    $('over-details').open = false;
+    clearTimeout(this._toastTimer);
+    this._toastNext = null;
+    this._toastPrio = 0;
+    this.el.toast.classList.remove('show');
     const fs = this.el.finalScore;
     this.el.finalBest.textContent = pad(best);
     this.el.newBest.classList.toggle('hidden', !isBest);
@@ -263,6 +274,7 @@ export class HUD {
     }
     this._overXP(extra.xp, extra.missions || [], extra.canSwap);
     this.show('over', true);
+    $('gameover').scrollTop = 0;
   }
 
   /** Game over: the Kaiju XP the run earned (the bar fills), missions it finished, looks it unlocked, the next missions. */
@@ -333,6 +345,7 @@ export class HUD {
   }
 
   setMuted(m) {
+    $('pause-sound').textContent = m ? 'Sound off' : 'Sound on';
     this.el.sound.classList.toggle('muted', m);
   }
 
@@ -411,13 +424,14 @@ export class HUD {
       b.setAttribute('role', 'radio');
       const st = el('span', 'st');
       st.append('★'.repeat(lv.stars), Object.assign(el('i'), { textContent: '★'.repeat(3 - lv.stars) }));
-      b.append(el('span', 'n', `LEVEL ${lv.id}`), el('span', 'nm', lv.name.replace(/\b\w+/g, (w) => w[0] + w.slice(1).toLowerCase())), st, el('span', 'best', ''));
+      b.title = lv.blurb;
+      const landscape = el('span', 'landscape ' + lv.biome);
+      landscape.setAttribute('aria-hidden', 'true');
+      b.append(landscape, el('span', 'n', `LEVEL ${lv.id}`), el('span', 'nm', lv.name.replace(/\b\w+/g, (w) => w[0] + w.slice(1).toLowerCase())), st, el('span', 'best', ''));
       b.addEventListener('click', (e) => { e.stopPropagation(); onPick(i); b.blur(); });
       return b;
     });
     $('levels').replaceChildren(...this.levelButtons);
-    // up to five cards share a row; more make two even rows (style.css; phones always use three columns)
-    $('levels').style.setProperty('--lvl-cols', String(levels.length > 5 ? Math.ceil(levels.length / 2) : levels.length));
     // the same choice on the game-over screen: pick one and the next run starts there
     this.overLevelButtons = levels.map((lv, i) => {
       const b = el('button');
@@ -449,15 +463,15 @@ export class HUD {
   }
 
   // ------------------------------------------------------------------ monsters
-  /** Builds the Monsters panel cards; onPick(id) selects, onPreview(id) is the owner's locked preview. */
-  /** The monster card's art (CSS background) for a monster id. */
-  artFor(id) {
-    return this._art?.[id] || 'linear-gradient(135deg, #333, #777)';
+  // Shared by the roster and unlocks. See tools/portraits.mjs for the atlas order.
+  portrait(node, id) {
+    const i = ['kaiju', 'ghidorah', 'mothra', 'stormwing', 'rex', 'ramhead', 'dunegolem', 'geode'].indexOf(id);
+    node.style.backgroundPosition = (i % 4) * 100 / 3 + '% ' + (i >= 4 ? 100 : 0) + '%';
   }
 
   /** The unlock reveal: a monster's card, name, note and ability; onPlay / onLater for its buttons. */
   showReveal(m, traitLine, onPlay, onLater) {
-    $('reveal-art').style.background = this.artFor(m.id);
+    this.portrait($('reveal-art'), m.id);
     $('reveal-name').textContent = m.name;
     $('reveal-note').textContent = m.note || '';
     $('reveal-trait').textContent = traitLine || '';
@@ -484,25 +498,18 @@ export class HUD {
     $('coach-sub').textContent = sub;
   }
 
+  /** onPick selects an unlocked monster. The owner can preview locked ones. */
   buildMonsters(monsters, onPick, onPreview) {
-    const art = (this._art = {
-      kaiju: 'linear-gradient(135deg, #2e3530 40%, #2dffb0)',
-      ghidorah: 'linear-gradient(135deg, #10302a, #2a6650 55%, #b3c294)',
-      rex: 'linear-gradient(135deg, #2c3618, #5c6b2e 50%, #c4925a)',
-      ramhead: 'radial-gradient(circle at 70% 30%, #efe6cf 0 16%, transparent 17%), linear-gradient(135deg, #2f2c28, #6b645a 55%, #c9b58f)',
-      geode: 'radial-gradient(ellipse at 50% 40%, #e2c2ff 0 8%, #8a4ad8 14%, transparent 22%), linear-gradient(135deg, #2c2a28, #6f6a64 55%, #9c958a)',
-      dunegolem: 'radial-gradient(circle at 30% 70%, #ffb347 0 7%, transparent 8%), linear-gradient(135deg, #5a4026, #b08a57 55%, #e8d3a2)',
-      stormwing: 'linear-gradient(160deg, #1a2230, #2b394b 45%, #7fe8ff 47%, #2b394b 50%, #5a6e86)',
-      mothra: 'radial-gradient(circle at 76% 26%, #faf8ec 0 9%, transparent 10%), radial-gradient(circle at 80% 23%, #8ac0a0 0 8%, transparent 9%), linear-gradient(135deg, #704078, #80c096 45%, #d6ecc0)',
-    });
     const lock = '<svg viewBox="0 0 24 24"><path d="M7 10V8a5 5 0 0 1 10 0v2h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1h1zm2 0h6V8a3 3 0 0 0-6 0v2z"/></svg>';
     this.monsterCards = monsters.map((m) => {
       const card = el('div', 'mon-card');
       const pic = el('div', 'mon-art');
-      pic.style.background = art[m.id] || 'linear-gradient(135deg, #333, #777)';
+      this.portrait(pic, m.id);
       pic.innerHTML = lock; // shown only while locked (see renderMonsters)
       const body = el('div', 'mon-body');
-      body.append(el('b', '', m.name), el('p', '', m.note));
+      const info = el('details');
+      info.append(el('summary', '', m.attackName || 'Breath'), el('p', '', m.note));
+      body.append(el('b', '', m.name), info);
       const goal = el('div', 'mon-goal');
       if (m.goal) {
         const bar = el('div', 'bar');
@@ -602,6 +609,7 @@ export class HUD {
   /** Shows the current monster's name, and its skin swatches if it has skins. */
   setMonster(m, preview) {
     for (const id of ['monster-name', 'monster-name-over']) $(id).textContent = m.name + (preview ? ' (preview)' : '');
+    $('outfit-name').textContent = m.name;
     $('charge').querySelector('.label').firstChild.textContent = `${m.attackName || 'BREATH'} `;
     for (const id of ['skins', 'over-skins']) $(id).hidden = !m.skins;
     if (!m.skins) $('skin-info').textContent = m.note;
@@ -686,6 +694,7 @@ export class HUD {
   }
 
   setMusicOn(on) {
+    $('pause-music').textContent = on ? 'Music on' : 'Music off';
     $('btn-music').classList.toggle('muted', !on);
   }
 
@@ -693,9 +702,11 @@ export class HUD {
   setLevel(index, bests) {
     this.levelButtons.forEach((b, i) => {
       b.setAttribute('aria-checked', String(i === index));
-      b.querySelector('.best').textContent = bests[i] ? `HI ${pad(bests[i])}` : 'NEW'; // short: five cards share a row
+      b.querySelector('.best').textContent = bests[i] ? `HI ${pad(bests[i])}` : 'NEW';
     });
     this.overLevelButtons.forEach((b, i) => b.setAttribute('aria-pressed', String(i === index)));
+    $('selected-best').textContent = bests[index] ? 'Best ' + pad(bests[index]) : '';
+    $('run-label').textContent = 'Run ' + this.levelButtons[index].querySelector('.nm').textContent;
     $('lvl-blurb').textContent = this.levels[index].blurb;
     this.el.boardTitle.querySelector('.lvl-name').textContent = this.levels[index].short;
   }

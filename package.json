@@ -18,6 +18,7 @@
     "test:perf": "node tools/perf.mjs",
     "test": "node tools/missiontest.mjs && node tools/datatest.mjs && node tools/audiocheck.mjs && node tools/hitcheck.mjs && node tools/hdparity.mjs && node tools/botmatrix.mjs",
     "test:audio": "node tools/audiocheck.mjs",
+    "test:menus": "node tools/menus.mjs",
     "test:load": "vite build --mode single && node tools/loadtime.mjs"
   },
   "devDependencies": {

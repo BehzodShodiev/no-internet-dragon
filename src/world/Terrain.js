@@ -326,7 +326,7 @@ export class Terrain {
             vec3 moss = mix(vec3(0.03, 0.035, 0.06), vec3(0.06, 0.09, 0.08), h1) * (0.85 + 0.3 * h2);
             float hedge = (tNoise(hp * vec2(0.3, 0.0) + 13.0) - 0.5) * 1.0;
             float hpath = 1.0 - smoothstep(2.0, 3.4, abs(vTW.z) + hedge);
-            vec3 stone = vec3(0.26, 0.26, 0.32) * (0.75 + 0.4 * h2);
+            vec3 stone = vec3(0.32, 0.34, 0.44) * (0.75 + 0.4 * h2);
             diffuseColor.rgb = mix(diffuseColor.rgb, mix(moss, stone, hpath), uHollow);
             float ring = 1.0 - smoothstep(0.0, 0.018, abs(tNoise(hp * 0.12 + 7.0) - 0.5));
             ring *= step(0.55, tNoise(hp * 0.03 + 5.0)); // rings only here and there

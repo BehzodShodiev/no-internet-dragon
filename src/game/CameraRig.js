@@ -23,6 +23,10 @@ export class CameraRig {
     this.punchAmp = 0;
     this.deadK = 0;
     this.bossK = 0;
+    this.entryK = 0;
+    this.showroom = false;
+    this.spin = 0;
+    this.shakeEnabled = true;
   }
 
   /** A quick zoom-in kick on impact (a perfect smash, a big hit). */
@@ -46,12 +50,12 @@ export class CameraRig {
   }
 
   shake(amount) {
-    if (this.reducedMotion) return;
+    if (!this.shakeEnabled || this.reducedMotion) return;
     this.shakeAmp = Math.min(1.2, this.shakeAmp + amount);
   }
 
   /** opts: aspect, dragonY, speed, rage (0..1), dead (dying or game over), boss (a boss fight is on). */
-  update(dt, { aspect, dragonY, speed, rage = 0, dead = 0, boss = 0 }) {
+  update(dt, { aspect, dragonY, speed, rage = 0, dead = 0, boss = 0, entering = false, width = 1280, height = 720 }) {
     this.time += dt;
     const target = this.mode === '3d' ? 1 : 0;
     const step = dt / 1.15;
@@ -115,13 +119,21 @@ export class CameraRig {
       fov -= this.punchAmp * 2.4;
     }
 
-    // title screen: slow cinematic orbit around the dragon (front three-quarter view)
-    const k = this.intro;
+    // The boss enters during a clear stretch. Ease wider, preserving the player's view of the lane.
+    this.entryK += ((entering && !this.reducedMotion ? 1 : 0) - this.entryK) * (1 - Math.exp(-4 * dt));
+    fov += this.entryK * (2 + 3 * b);
+    tgt.y += this.entryK * 0.6;
+    // The showroom shares the scene and camera, even when opened from results.
+    const k = this.showroom ? 1 : this.intro;
+    const mobile = width < (this.showroom ? 641 : 1280) && portrait;
     if (k > 0.001) {
-      const a = 0.55 + Math.sin(this.time * 0.11) * 0.55;
-      const r = aspect < 1 ? 13 : 10;
-      pos.lerp(this._p2.set(Math.cos(a) * r + 2, 2.1 + Math.sin(this.time * 0.17) * 0.3, Math.sin(a) * r + 3), k);
-      tgt.lerp(this._t2.set(aspect < 1 ? 0.6 : -1.2, 1.75, 0), k);
+      if (this.showroom && !this.reducedMotion) this.spin += dt * 0.42;
+      else this.spin = 0;
+      const a = this.showroom ? 0.85 + this.spin : 0.64 + (this.reducedMotion ? 0 : Math.sin(this.time * 0.11) * 0.44);
+      const r = this.showroom ? (mobile ? 17 : Math.max(9, 12 / aspect)) : portrait ? 14 : Math.max(10, 14 / aspect);
+      const cx = this.showroom ? 0 : portrait ? 0.6 : -1.2;
+      pos.lerp(this._p2.set(Math.cos(a) * r + (this.showroom ? 0 : 2), this.showroom ? 3.4 : 2.3, Math.sin(a) * r + (this.showroom ? 0 : 3)), k);
+      tgt.lerp(this._t2.set(cx, 1.65, 0), k);
       fov = THREE.MathUtils.lerp(fov, 42, k);
     }
 
@@ -145,5 +157,12 @@ export class CameraRig {
     cam.lookAt(tgt);
     if (roll) cam.rotateZ(roll);
     cam.updateProjectionMatrix();
+    // Offset the optical centre around the menu without tilting the horizon.
+    if (k > 0.001) {
+      if (mobile) cam.projectionMatrix.elements[9] -= k * (this.showroom ? 0.62 : 0.53);
+      else if (this.showroom) cam.projectionMatrix.elements[8] += Math.min(0.55, 470 / width);
+      else if (width < 1280 || height <= 560) cam.projectionMatrix.elements[8] -= k * 0.38;
+      cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
+    }
   }
 }

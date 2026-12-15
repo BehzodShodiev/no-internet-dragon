@@ -1,9 +1,9 @@
 // Performance gate: plays reference scenes with the autopilot in real time (?perf) and reports the
 // frame-time distribution, CPU/GPU time, draw calls, triangles and load time. Run it SOLO (one Chrome).
-//   node tools/perf.mjs [--scenes a,b] [--secs 15] [--save base.json] [--baseline base.json] [--url URL] [--raster]
+//   node tools/perf.mjs [--scenes a,b] [--secs 15] [--save base.json] [--baseline base.json] [--url URL] [--raster] [--uncapped]
 // Budget (the 1280x720 scenes): p95 frame <= 16.7 ms and no frame over 50 ms after warm-up (with --raster,
 // also no page-raster flush over 50 ms). Exit 1 if over.
-// Headless Chrome runs uncapped (no vsync), so frame intervals measure the real cost of a frame.
+// Some headless browsers sync to the display. Use --uncapped to measure throughput independently.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -105,13 +105,13 @@ let over = 0;
 for (const name of pick) {
   const sc = SCENES[name];
   if (!sc) { console.log(`unknown scene ${name}`); continue; }
-  const s = await Session.launch(sc.screen || { w: 1280, h: 720 });
+  const s = await Session.launch({ ...sc.screen, uncapped: !!A.uncapped });
   const u = new URL(url);
   u.searchParams.set('perf', '');
   u.searchParams.set('seed', '7');
   if (A.raster && sc.kind === 'title') await traceStart(s); // from before the load: the title's first seconds
   await s.navigate(u.toString());
-  if (!(await s.waitState('title', 120000))) { console.log(`${name}: no title`); await s.close(); continue; }
+  if (!(await s.waitState('title', 120000))) { over++; console.log(`${name}: no title`); await s.close(); continue; }
   const load = await s.evaluate('JSON.stringify(window.__loadTimes)').then((j) => JSON.parse(j || '[]'));
   if (sc.kind === 'title') {
     // the title as a player first sees it: background bakes and monster builds included

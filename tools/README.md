@@ -1,10 +1,13 @@
 # Tools
 
-Development helpers (not part of the game build). The test tools start their own Vite dev server (or take `--url`) and drive headless Chrome (found in the usual install locations, or set `CHROME`). Node 22+.
+These development helpers stay outside the game build. The test tools start their own Vite dev server (or take `--url`) and drive headless Chrome (found in the usual install locations, or set `CHROME`). Node 22+.
 
 | Command | What it checks |
 | --- | --- |
-| `npm test` | Everything below except perf: data safety, audio levels, hitbox parity, bot matrix. |
+| `npm test` | Mission checks, data safety, audio levels, hitbox parity and the bot matrix. |
+| `npm run test:perf -- --uncapped` | Requests an uncapped browser for throughput tests on displays that impose a refresh limit. Compare runs made with the same flags. The timing thresholds are unchanged. |
+| `npm run test:menus` | Checks the title, gameplay HUD and results in nine desktop and emulated mobile sizes, the showroom, effect persistence, resolution changes and the Tour route. Use `node tools/menus.mjs <output-directory>` to keep screenshots. |
+| `node tools/portraits.mjs` | Regenerates `src/portraits.webp` from the game’s own models. Run only when the roster or models change. |
 | `npm run test:matrix` (`tools/botmatrix.mjs`) | The fairness gate: the autopilot plays every level × 2D/3D × monster × seed (101, 202) in fast fixed-step simulation (`?sim=10`) until loop 4; exit 1 on any death. Options: `--levels 1,2 --views 3d --monsters mothra --seeds 7 --loops 2 --workers 3 --quick`; `--daily 7` runs the next 7 Daily Challenges instead (each day's level, monster, modifier and seed, in 2D and 3D: run it before publishing). It also prints boss fight lengths per level. Prints the seed of every death, so `?seed=` replays it. About 6 minutes with 3 workers. |
 | `npm run test:hitbox` (`tools/hitcheck.mjs`, `tools/hdparity.mjs`) | Every monster keeps the Kaiju's hitbox heights: running top, ducking top and airborne bottom within `--tol 0.05`. Then the detailed (Very High) Kaiju and Jade Hydra are each driven through run, duck, jump, fall, breath and death poses beside their standard models, and every hitbox must match exactly. |
 | `npm run test:audio` (`tools/audiocheck.mjs`) | Renders the real mix offline (the score through every theme and intensity, then every big sound at once over the loudest music) and checks each section is audible and nothing clips. |

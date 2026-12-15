@@ -3,6 +3,7 @@ import * as THREE from 'three';
 
 export class Particles {
   constructor(max, texture, { additive = false, lit = true } = {}) {
+    this.enabled = true;
     this.max = max;
     this.count = 0;
     this.pos = new Float32Array(max * 3);
@@ -58,7 +59,7 @@ export class Particles {
   }
 
   emit(x, y, z, vx, vy, vz, life, s0, s1, r, g, b, a, drag = 1, gravity = 0, scroll = 1) {
-    if (this.count >= this.max) return;
+    if (!this.enabled || this.count >= this.max) return;
     const i = this.count++;
     this.pos[i * 3] = x; this.pos[i * 3 + 1] = y; this.pos[i * 3 + 2] = z;
     this.vel[i * 3] = vx; this.vel[i * 3 + 1] = vy; this.vel[i * 3 + 2] = vz;
