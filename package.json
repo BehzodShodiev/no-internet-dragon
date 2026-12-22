@@ -16,7 +16,9 @@
     "test:matrix": "node tools/botmatrix.mjs",
     "test:quick": "node tools/botmatrix.mjs --quick",
     "test:perf": "node tools/perf.mjs",
-    "test": "node tools/missiontest.mjs && node tools/datatest.mjs && node tools/audiocheck.mjs && node tools/hitcheck.mjs && node tools/hdparity.mjs && node tools/botmatrix.mjs",
+    "test:wild": "node tools/wildtest.mjs",
+    "test:clumsy": "node tools/clumsy.mjs --mode wild --gate",
+    "test": "node tools/missiontest.mjs && node tools/wildtest.mjs && node tools/datatest.mjs && node tools/audiocheck.mjs && node tools/hitcheck.mjs && node tools/hdparity.mjs && node tools/botmatrix.mjs && node tools/botmatrix.mjs --modes wild",
     "test:audio": "node tools/audiocheck.mjs",
     "test:menus": "node tools/menus.mjs",
     "test:load": "vite build --mode single && node tools/loadtime.mjs"

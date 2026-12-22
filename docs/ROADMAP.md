@@ -2,6 +2,166 @@
 
 Two tracks, worked in order: the **100x program** (the owner's request to make the whole game 100x better: looks, gameplay, content, polish, optimisation) and the **monster roster** it absorbed. The full program, with every item's design notes, is in [PROGRAM.md](PROGRAM.md). Work happens on the `game-100x` branch; each part ends built, tested (`npm test`, `npm run test:perf`), published to the shared artifact and committed.
 
+## Current program: worth replaying, worth coming back to
+
+Approved by the owner on 2026-12-22 ("make the game 10x better so that players will to play the game, because it is now boring and after playing some times players do not return again"). It comes before everything else in this file. Work through the rows in order; the full plan is copied below the table.
+
+| Step | Content | Status |
+| --- | --- | --- |
+| W0 | In sync with GitHub and the live page; baselines; the clumsy autopilot calibrated on today's Desert | Done (2026-12-22) |
+| W1 | Phase 1, the Wild Run | Built and in testing; not published yet |
+| W1 checkpoint | The owner plays the Wild Run at the link before W2 starts | Not started |
+| W2 | Phase 2, the week (Colossus, flags, week card, Daily under Wild Run rules, "Since you last played") | Not started |
+| W3 | Phase 3, relaunch and measuring | Not started |
+
+### Working notes
+
+- 2026-12-22, W0: this laptop was at `561e3f6` and was pulled to `d7d6fd0`; `npm run artifact` there gives a file identical to the live v59 (1,259,190 bytes, 378.8 KB gzip).
+
+- W0, calibration: `node tools/clumsy.mjs --level 1` with `--k 1.6` on v59 gives a median best of 1,755 (681 to 12,826), a median run of 21 s and 1% of runs reaching the first boss. Real players: about 2,000, and 10 of 12 never beat one. So k = 1.6 stands for "an ordinary colleague".
+- W1, where things are: rules in `src/game/WildRun.js` (all numbers in `WILD`), applied in `Game.js` (search for `this.wild`), cards and hearts in `HUD.js` and `menus.css`, shards in `src/world/PowerShards.js`. Tests: `tools/wildtest.mjs`, `tools/clumsy.mjs`, `tools/botmatrix.mjs --modes wild`, new cases in `datatest.mjs`, `missiontest.mjs` and `menus.mjs`.
+- W1, changed from the plan after measuring with the clumsy player (a run's median was 67 s; the plan wants 2 to 3 minutes): a beaten boss gives all lost hearts back, so there is no heart card and every card is a power; the first worlds leave more room between obstacles (`WILD.ease`), the first two have single cacti only, and the stretches are 140 + 170 points in the first world and 150 + 190 in later ones instead of 170 + 230. Tried on the way (14 to 24 players of 4 runs each): the heart card alone 67 s; one heart back and the card 76 to 99 s; all hearts back 154 s, with 98% of runs reaching the first choice, 86% the first boss and 82% a second world.
+- W1, added: in a player's first ten runs, a heart lost to something to smash or duck brings that prompt back at the next one like it (7 of 12 players had never smashed anything).
+- The `daily` and `wk` boards store the period x 1e6 + score, so `encode` caps the score at 999,999 (more would read as another day's or week's).
+
+### The approved plan
+
+#### Context
+
+You said the game is boring, and that people play a few times and then forget it. Nobody has left written feedback, so I looked at what the 14 other players actually did (live leaderboard data, 22 December) and read the code.
+
+| What the data shows | |
+|---|---|
+| Last played | 13 of 14 stopped between 5 and 20 November; the other last played on 11 December |
+| Runs per player | Median 6, in total |
+| How far they get | For 12 of 14, the last record they set ended before the first boss |
+| Smashing things | 7 of 12 have never done it (2 of the 14 have no saved stats) |
+| Bosses | 10 of 12 have never beaten one |
+| Crystals | Median 71 collected in total; the cheapest skin costs 300 |
+| Monsters | 1 of 12 has unlocked one |
+
+My reading of it:
+
+1. **Most people only see the first minute.** The run starts slowly, one touch ends it, and the first boss comes 50 to 65 seconds in. The worlds, bosses and modes added since are behind that wall, so they brought almost nobody back.
+2. **Every run feels the same.** The player reacts but never decides anything.
+3. **A run pays almost nothing.** A one-minute run earns about 30 XP, and Level 2 costs 200.
+4. **Nothing changes from week to week, and nothing calls anyone back.**
+
+So this plan adds no new worlds, monsters or bosses. It changes the run itself, then gives colleagues a weekly reason to return, then invites them back once.
+
+Timings here are calculated from the code. I have not run the game yet, because plan mode is read-only.
+
+#### Step 0: get in sync before changing anything
+
+**This laptop is behind.** GitHub's `game-100x` is at `d7d6fd0`; here it is `561e3f6`. The live page has a redesigned title, game-over screen and wardrobe that this copy lacks, so publishing from here would wipe them.
+
+- `git pull --ff-only`, then `npm run artifact`, and compare the result with the live file (1,259,190 bytes, sha256 `727988c9…`). If they differ, I stop and show you before going on.
+- Read what those commits changed and adjust the steps below. I planned from the v58 code plus the live page's layout.
+- Record baselines: `npm test`, `npm run test:perf`, page size.
+- Copy this plan into `docs/ROADMAP.md`, so work can continue from either laptop.
+
+#### Phase 1: a run worth replaying
+
+The big Play button starts a new main mode, the **Wild Run**:
+
+- **0:15** choose 1 of 3 powers. **0:30** first boss. **1:00** choose the next world.
+- **3 hearts.** A hit costs one heart and the combo, shatters what you hit, and gives 1.6 seconds of safety.
+- **Three cards after every boss**, each a world plus a power. Harder worlds pay more points. If you have lost a heart, one card gives it back instead of a power.
+
+A mistake no longer ends the run, every run goes a different way, and people finally reach the worlds you already built.
+
+1. **Route.** Add `MODES.wild` in `src/game/Modes.js`, with the logic in a new `src/game/WildRun.js`.
+   - Worlds are shorter (170 + 230 distance points before the boss; today 300 + 420) and the start is faster (speed 14; today 11).
+   - `Stages` learns to append the chosen world. `_afterBoss` opens the choice, then `_switchWorld` changes the world, as World Tour already does.
+   - The first three runs start in the Desert, later ones in any 1 or 2 star world. Each world is faster than the last. After seven worlds there are no more hearts.
+2. **Hearts.** A new `_hurt()` beside `_die()` in `src/game/Game.js`, modelled on `_sandform()`. The existing `graceT` already makes touched obstacles shatter harmlessly.
+3. **16 powers, mostly from code that exists.**
+   - 7 are today's monster abilities: Wing Flap, Skull Bash, Sonic Dive, Crystal Burst, Crystal Field, Scale Storm, and Sandform (one free hit per world). About a dozen `monster.trait` checks become one `has(power)` test. The Hydra's double boss damage stays its own.
+   - 3 come from the Daily and the supply drops: Magnet, Turbo (faster, more points), Glass Cannon (double breath, no Rage).
+   - 6 are small changes: Deep Breath, Short Fuse (Rage sooner), Long Rage, Iron Combo (a hit only halves it), Giant Slayer (boss hits count double), Daredevil (close calls pay triple).
+   - Each power taken adds a glowing shard circling the monster and an icon under the score.
+   - Cards use their own seeded stream (`hash32(seed, 5000 + n)`), so a seed always replays the same run.
+4. **Choice screen.** The world freezes behind three large cards: a picture of the world, the power, one line of text. Keys 1 to 3, arrows and Enter, or tap. Space and jump do not choose, and input is locked for 0.4 seconds, so nobody picks by accident.
+5. **A newcomer's first run.** Bootcamp no longer comes first. Its prompts (`PROMPTS`, `HUD.coach`) appear on the first real cactus, flyer and tower instead. The first boss arrives with the breath already full and a prompt to fire it. Before that first run the title shows only Play and the monster. Bootcamp stays in Settings.
+6. **Every run pays.** XP goes from distance/20 to distance/10, plus 30 per boss and 20 per world: Level 2 after the first run or two, Level 5 after about five. Every level gives crystals, and Levels 2 to 7 each add a power (10 are open from the start). Missions and monster goals count in Wild Runs. Shop prices stay the same.
+7. **Game over.** The top line is the best reason to go again: a colleague just ahead, an unlock nearly reached, a mission one step away (extends `_overExtra`). Below it: worlds reached, powers taken, what you earned.
+8. **Two new boards.** This week (`wk`, resets on Monday, stored as week × 1e6 + score, like the Daily) and all time (`wild`).
+9. **Counters.** Days played, first day, play time, hits and worlds reached go into `progress.stats`, so we can see whether people return.
+
+**Checkpoint:** you play this at the link before I start Phase 2.
+
+#### Phase 2: a reason to come back every week
+
+Everything here resets on Monday, so nobody is ever too far behind to start.
+
+1. **The Colossus.** One giant boss a week that all colleagues fight together.
+   - Every boss hit and smash in anyone's run takes off some of its health. The bar is on the title and game-over screens.
+   - At 25, 50, 75 and 100%, everyone who took part gets the same fixed reward, shown in advance. A beginner's runs count too.
+   - Its health is last week's total damage plus 15%, with a minimum tuned in testing.
+   - In the third world of a run you meet it in person: 30 seconds, hits count five times, then it retreats. This reuses a boss model and adds a retreat to `src/entities/BossBase.js`.
+2. **Colleagues in the world.** A flag with a name stands where each colleague's best run of the week ended, and passing it says so. At most 8, drawn before the run starts (new `src/entities/Flags.js`).
+3. **Week card.** A stamp for each day you play, with fixed rewards at 1, 2, 3 and 5 days. Missing a day costs nothing.
+4. **Daily Challenge** under Wild Run rules: the same route and cards for everyone that day, with all powers available.
+5. **"Since you last played"** on the title: who passed you and how the Colossus is doing.
+
+The logic goes in a new `src/game/Week.js`. It is all stored in each player's own row (`wk`, a small `week` object, and stamps in `progress`), so no new permissions are needed.
+
+#### Phase 3: invite people back, then measure
+
+Nothing inside the page can reach someone who does not open it, so this part needs you.
+
+1. **Challenge a colleague.** A button copies "I scored 12,340 in No Internet Dragon. Beat it:" and the link ending in `#beat-12340`. Opening it shows that target during the run.
+2. **Monday results.** A button only you see copies a short summary for the team chat: top three, how the Colossus ended, what is new.
+3. **Relaunch message.** I write it; you post it once, after Phase 2 is live. People who left in November will probably give the game one more chance, so it should be ready first.
+4. **Check after one and two weeks:**
+
+| | Now | Target two weeks after the relaunch |
+|---|---|---|
+| Runs per player (median) | 6 in total | 15 |
+| Have beaten a boss | 2 of 12 | at least half |
+| Have unlocked a monster | 1 of 12 | three quarters |
+| Played on 3 or more days | not recorded | a third |
+
+These targets are my choice for judging the result, not a forecast. If they are missed, the next step is to watch two colleagues play for ten minutes each, not to add features.
+
+#### Decisions I made for you
+
+Tell me if you want any of these changed:
+
+- **Today's levels, World Tour and Boss Rush move under "Classic runs"** on the title. Their one-hit rules, boards and records stay as they are.
+- **The new boards start empty for everyone**, including you.
+- **The audience is your colleagues** on the shared link, not the public.
+- **Page size may pass our own 400 KB limit** (compressed). I estimate the live page at 380 KB and this work at 20 KB. If needed I will raise the limit to 440 KB and note it in the roadmap; the platform allows 16 MB.
+- "Wild Run" and "Colossus" are working names.
+
+#### What must not change
+
+- **Fairness:** hitbox heights, minimum gaps and the 0.9 second warnings.
+- **Player data:** no field is renamed, removed or overwritten. All writes go through `Leaderboard._write`, and saved skins, unlocks and records load as before.
+- **Halal rules:** nothing paid, no random rewards. Every reward is fixed and shown in advance, and the cards are free choices.
+- **Smoothness:** new meshes are compiled in `_prewarm`, and nothing is allocated per frame.
+
+#### Files
+
+- **New:** `src/game/WildRun.js`, `src/game/Week.js`, `src/entities/Flags.js`, `tools/wildtest.mjs`
+- **Game:** `Game.js`, `Modes.js`, `Stages.js`, `Leaderboard.js`, `Progress.js`, `Daily.js`, `HUD.js` in `src/game/`; `src/entities/BossBase.js`; `index.html`; `src/style.css`
+- **Tools:** `bot.js`, `botmatrix.mjs`, `datatest.mjs`, `mock-claude.js`, `scan-artifact.mjs` (allow the game's own link as copied text)
+- **Reused as they are:** `worldLevel()` (`Modes.js`), `TRAITS` (`Traits.js`), `MODS` (`Daily.js`), `POWERUPS` (`SupplyDrops.js`), `PROMPTS` (`Bootcamp.js`), `mulberry32` / `hash32` (`src/gfx/noise.js`)
+
+#### Verification
+
+1. **Does it fix the real problem?** Add a "clumsy" setting to the autopilot that misses and reacts late. Tune it until its scores in today's Desert match your real players (median best about 2,000), then run it on the Wild Run. Before publishing: 9 of 10 runs reach the first choice, 8 of 10 the first boss, half a second world, and the median run lasts 2 to 3 minutes.
+2. **Is it still fair?** The normal autopilot must finish Wild Runs with zero hits: 2D and 3D, every monster, several seeds, with powers forced on (`botmatrix.mjs --modes wild`, counting a lost heart as a death).
+3. **Is player data safe?** New `datatest.mjs` cases: Wild Run posts touch only their own fields, last week's scores read as zero, stamps from two devices merge, old saves load unchanged.
+4. **Do the rules hold?** `wildtest.mjs`, added to `npm test`: three hits end a run, the same seed gives the same cards, powers reset between runs, Space cannot pick a card.
+5. **Is it still smooth?** `npm run test:perf` against the newest baseline, back to back on the same power plan.
+6. **Does it look right?** Run it locally with `tools/mock-claude.js` (fake colleagues) and check a first run, the choice screen, losing a heart, the Colossus, flags and game over. Desktop, phone upright and sideways, 2D and 3D.
+7. **After each publish:** play one run at the live link, then confirm with `db_list` that only the expected fields of that row changed.
+
+Heavy tests run one at a time with `--workers 2` at low priority, so your laptop stays usable.
+
+Each phase ends the same way: all checks pass, publish to the same link, update `ROADMAP.md`, `README.md`, the field list in `CLAUDE.md` and the page's search description, then commit and push to `game-100x`.
+
 ## The 100x program
 
 **2026-11-06, after v16: the owner opened the link and said it is not 100x better.** Parts A–D were mostly invisible to a player (data safety, tests, performance, timing), and E1 was a small visible change. The remaining work now runs **visible first**: each publish has to change what a player sees and feels in the first minute. The test, data and perf gates still apply to every publish, but they no longer get parts of their own. New order:

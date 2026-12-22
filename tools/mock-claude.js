@@ -14,6 +14,12 @@
   const day = Math.floor(Date.now() / 864e5);
   docs.get('scores/u_a').daily = day * 1e6 + 4321;
   docs.get('scores/u_b').daily = (day - 1) * 1e6 + 9999;
+  // the Wild Run: this week's scores, one of last week's (reads as nothing now), and all time's
+  const week = Math.floor((day + 3) / 7);
+  Object.assign(docs.get('scores/u_a'), { wk: week * 1e6 + 9350, wild: 14210 });
+  Object.assign(docs.get('scores/u_c'), { wk: week * 1e6 + 3120, wild: 3120 });
+  Object.assign(docs.get('scores/u_d'), { wk: week * 1e6 + 1480, wild: 5100 });
+  Object.assign(docs.get('scores/u_b'), { wk: (week - 1) * 1e6 + 99000, wild: 99000 });
   if (q.get('mockmine')) docs.set('scores/u_me', { best: 500, l2: 0, l3: 900, at: 1, progress: { stats: { crystals: 42, runs: 3 }, unlocked: ['kaiju'] } });
   const failMode = q.get('mockfail') || '';
   let ownGets = 0;

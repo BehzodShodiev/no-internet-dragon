@@ -130,7 +130,7 @@ export const MONSTERS = [
     id: 'dunegolem', name: 'Dune Golem', variant: 'dunegolem', model: 'beast', voice: 0.7, sound: { roar: 'growl', breath: 'tornado' },
     attack: 'tornado', attackName: 'SAND TORNADO', trait: 'sand', since: 20798,
     note: 'An ancient desert guardian built of sandstone blocks, amber light in every seam, a cactus growing on its back. It walks on its fists like a great ape, and its fists slam a SAND TORNADO down the track. SANDFORM: the first hit in each stage turns it to sand instead of ending the run, and it re-forms a moment later. That safety net is an edge: score ×0.85.',
-    goal: { stat: 'bestL1', need: 8000, text: 'Score 8,000 in one Desert run' },
+    goal: { stat: 'bestScore', need: 8000, text: 'Score 8,000 in one run' },
     skins: looks({
       id: 'dunegolem', name: 'Dune', note: 'Desert sandstone, amber light in the seams, a sand tornado', swatch: 0xa8653a,
       skin: [1, 1, 1], plate: [1, 1, 1], crystal: 0xff9e48, glow: 0xffb347, eye: 0xffc04a, crack: 0xff9a2a, crackGain: 0.8, metal: 0, rough: 1,

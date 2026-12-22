@@ -4,16 +4,28 @@
 // time the board renders. Outside claude.ai (dev server, offline build) the boards stay switched off.
 const TOP = 50;
 const MAX_SCORE = 999999;
-export const BOARD_FIELDS = ['best', 'l2', 'l3', 'l4', 'l5', 'l6', 'l7', 'daily', 'tour', 'rush'];
+// wk and wild: the Wild Run, this week and of all time (the two boards the game opens with).
+export const BOARD_FIELDS = ['best', 'l2', 'l3', 'l4', 'l5', 'l6', 'l7', 'daily', 'tour', 'rush', 'wk', 'wild'];
 // The Daily board stores day * DAY + score (day: days since 1970, UTC), so today's scores sort first and
-// older days read as 0. Your own 'daily' value is kept in that stored form (this.mine.daily).
+// older days read as 0; the weekly board does the same with the week's number. Your own values on these two are
+// kept in that stored form (this.mine).
 const DAY = 1e6;
 export const today = () => Math.floor(Date.now() / 864e5);
-/** A stored board value as a score (0 for another day's daily). */
+/** A day's week number; weeks start on Monday (UTC). */
+export const weekOf = (day = today()) => Math.floor((day + 3) / 7);
+/** The period a board's scores belong to (null: they stand for good). */
+const periodOf = (field, day) => (field === 'daily' ? day : field === 'wk' ? weekOf(day) : null);
+/** A stored board value as a score (0 for another day's daily, or another week's). */
 export function decode(field, v, day = today()) {
   v = Number(v) || 0;
-  if (field !== 'daily') return Math.min(MAX_SCORE, Math.floor(v));
-  return Math.floor(v / DAY) === day ? Math.floor(v % DAY) : 0;
+  const p = periodOf(field, day);
+  if (p === null) return Math.min(MAX_SCORE, Math.floor(v));
+  return Math.floor(v / DAY) === p ? Math.floor(v % DAY) : 0;
+}
+/** The value a board stores for a score made on a day. */
+export function encode(field, score, day = today()) {
+  const p = periodOf(field, day);
+  return p === null ? score : p * DAY + Math.min(DAY - 1, Math.floor(score)); // (more would read as another day's)
 }
 
 export class Leaderboard {
@@ -78,7 +90,7 @@ export class Leaderboard {
             if (d.id === this.me) myRaw = raw;
           }
           this.boards[field] = rows;
-          if (myRaw > 0) this.mine[field] = Math.max(this.mine[field], field === 'daily' ? myRaw : decode(field, myRaw));
+          if (myRaw > 0) this.mine[field] = Math.max(this.mine[field], periodOf(field, 0) === null ? decode(field, myRaw) : myRaw);
           this.status = 'ready';
           this._resolveAndEmit();
         },
@@ -147,7 +159,7 @@ export class Leaderboard {
   }
 
   myBest(field) {
-    return field === 'daily' ? decode('daily', this.mine.daily) : this.mine[field] || 0;
+    return decode(field, this.mine[field]);
   }
 
   name(id) {
@@ -188,21 +200,25 @@ export class Leaderboard {
     this._writing = this._writing.then(write).catch(() => {});
   }
 
-  /** Posts a run on one level's board if it beats your best there. Resolves true when it was written. */
-  async submit(field, score, meta) {
+  /**
+   * Posts a run on its board, or on several at once (a Wild Run: this week's and all time's), where it beats your
+   * best. meta.day: the day the run started, which the daily and weekly boards post it to. One write names only the
+   * fields that improved. Resolves true when it was written.
+   */
+  async submit(boards, score, meta) {
     score = Math.min(MAX_SCORE, Math.floor(score));
     this.saveError = null;
-    if (!this.db || score <= this.myBest(field)) return false;
+    const better = [].concat(boards).map((f) => [f, encode(f, score, meta.day)]).filter(([f, v]) => score > 0 && v > (this.mine[f] || 0));
+    if (!this.db || !better.length) return false;
     if (this.readOnly || !this.me) {
       this.saveError = 'readonly';
       this._emit();
       return false;
     }
-    // the daily is posted to the day the run started (meta.day), in its stored form
-    this.mine[field] = field === 'daily' ? (meta.day ?? today()) * DAY + score : score;
+    for (const [f, v] of better) this.mine[f] = v;
     this._emit();
     const write = async () => {
-      const fields = { [field]: this.mine[field], at: Date.now(), view: meta.view, stage: meta.stage };
+      const fields = { ...Object.fromEntries(better.map(([f]) => [f, this.mine[f]])), at: Date.now(), view: meta.view, stage: meta.stage };
       try {
         await this._write(fields);
         return true;

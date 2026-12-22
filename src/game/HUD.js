@@ -1,5 +1,7 @@
 // DOM overlay: score, meters, combo, boss bar, banners, pop-ups, warnings, menus, toasts and leaderboards.
 import { kaijuLevel } from './Progress.js';
+import { POWER, WILD, HEART_ICON, GEM_ICON, worldPoints } from './WildRun.js';
+import { LEVELS } from './Stages.js';
 
 const $ = (id) => document.getElementById(id);
 const num = (n) => Math.round(n).toLocaleString('en-US');
@@ -9,6 +11,21 @@ const el = (tag, cls, text) => {
   const e = document.createElement(tag);
   if (cls) e.className = cls;
   if (text != null) e.textContent = text;
+  return e;
+};
+/** 'NIGHT CITY' -> 'Night City' */
+const nice = (name) => name.replace(/\b\w+/g, (w) => w[0] + w.slice(1).toLowerCase());
+/** One of the game's own icons (a path in a 24 x 24 box), in a colour. */
+const icon = (path, tint, cls = 'ico') => {
+  const e = el('span', cls);
+  e.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
+  if (tint != null) e.style.setProperty('--tint', `#${tint.toString(16).padStart(6, '0')}`);
+  return e;
+};
+const powerIcon = (id) => {
+  const p = POWER[id];
+  const e = icon(p.icon, p.tint);
+  e.title = `${p.name}: ${p.key}`;
   return e;
 };
 
@@ -29,6 +46,7 @@ export class HUD {
       rival: $('rival'), boardBtn: $('btn-board'), board: $('board'),
       boardTitle: $('board-title'), overBoard: $('over-board'), overRank: $('over-rank'), overStats: $('over-stats'),
       monsters: $('monsters'),
+      wild: $('wild'), hearts: $('hearts'), powers: $('powers'), choice: $('choice'),
     };
     this._lastScore = -1;
     this._blink = 0;
@@ -112,6 +130,88 @@ export class HUD {
     node.classList.remove(cls);
     void node.offsetWidth; // restart the animation
     node.classList.add(cls);
+  }
+
+  // ------------------------------------------------------------------ the Wild Run
+  /** Hearts left and powers taken, under the score. w: the WildRun, or null (a classic run shows neither). lost: a heart just broke. */
+  setWild(w, lost = false) {
+    this.el.wild.classList.toggle('hidden', !w);
+    if (!w) return;
+    if (!this._hearts) {
+      this._hearts = Array.from({ length: WILD.hearts }, () => icon(HEART_ICON, null, 'heart'));
+      this.el.hearts.replaceChildren(...this._hearts);
+    }
+    this._hearts.forEach((h, i) => {
+      h.classList.toggle('gone', i >= w.hearts);
+      if (lost && i === w.hearts) this._restartAnim(h, 'break');
+      else h.classList.remove('break');
+      if (w === this._wildOf && i < w.hearts && i >= this._heartsShown) this._restartAnim(h, 'gain');
+    });
+    this._wildOf = w;
+    this._heartsShown = w.hearts;
+    this.el.hearts.setAttribute('aria-label', `${w.hearts} of ${WILD.hearts} hearts`);
+    const key = w.powers.join();
+    if (key !== this._powersKey) { this._powersKey = key; this.el.powers.replaceChildren(...w.powers.map(powerIcon)); }
+    this.el.rage.classList.toggle('off', w.has('glass')); // Glass Cannon: there is no Rage to fill
+  }
+
+  /**
+   * The Wild Run's three cards. Each shows its way on (a picture of the world, its stars and what its points are worth)
+   * and what it gives: a power, or points when none is left. onPick(i): a card was clicked or tapped.
+   */
+  showChoice(w, cards, touch, onPick) {
+    const first = !cards[0].world;
+    $('choice-title').textContent = first ? 'Choose a power' : 'Where next?';
+    $('choice-sub').textContent = first ? 'It stays with you for the whole run.' : 'Every way leads to a boss. Harder worlds pay more points.';
+    this.pickCards = cards.map((c, i) => {
+      const b = el('button', 'wcard');
+      b.type = 'button';
+      if (c.world) {
+        const lv = LEVELS[c.world - 1];
+        const pic = el('span', `landscape ${lv.biome}`);
+        const where = el('span', 'pk-where');
+        const pay = worldPoints(c.world);
+        where.append(el('b', '', nice(lv.name)), el('span', 'pk-pay', pay > 1 ? `×${pay} points` : 'Normal points'));
+        const st = el('span', 'st', '★'.repeat(lv.stars));
+        st.append(el('i', '', '★'.repeat(3 - lv.stars)));
+        where.append(st);
+        b.append(pic, where);
+      }
+      const p = POWER[c.power];
+      const gift = el('span', 'pk-gift');
+      const text = el('span', 'pk-text');
+      if (p) {
+        gift.append(icon(p.icon, p.tint, 'pk-icon'));
+        text.append(el('b', '', p.name), el('small', '', (touch && p.touch) || p.key));
+      } else {
+        gift.append(icon(GEM_ICON, 0xffd166, 'pk-icon'));
+        text.append(el('b', '', `${num(c.bonus)} POINTS`), el('small', '', 'Times your combo and the world. You have every power that is open.'));
+      }
+      gift.append(text);
+      b.append(gift, el('kbd', '', String(i + 1)));
+      b.addEventListener('click', (e) => { e.stopPropagation(); onPick(i); });
+      return b;
+    });
+    $('choice-cards').replaceChildren(...this.pickCards);
+    this.el.choice.classList.toggle('worlds', !first);
+    this.el.choice.classList.remove('hidden');
+    this.selectChoice(0);
+  }
+
+  selectChoice(i) {
+    this.pickCards.forEach((b, k) => b.classList.toggle('sel', k === i));
+    this.pickCards[i].focus({ preventScroll: true });
+  }
+
+  hideChoice() {
+    if (this.el.choice.classList.contains('hidden')) return;
+    this.el.choice.classList.add('hidden');
+    document.activeElement?.blur?.();
+  }
+
+  /** Whether the classic levels are on screen (their number keys work only then). */
+  classicOpen(state) {
+    return state === 'title' ? $('classic').open : state === 'over' && $('over-details').open;
   }
 
   // ------------------------------------------------------------------ combo / rage / boss
@@ -226,7 +326,8 @@ export class HUD {
   }
 
   /**
-   * extra: { rows: [[label, points]], next: { name, text, value, need } | null, instant }.
+   * extra: { rows: [[label, points]], why: { text, k } | null (the best reason to go again; k: how close, 0..1),
+   *   wild: the WildRun just ended | null, trophies: [names], xp, missions, canSwap, instant }.
    * The score counts up (instant with reduced motion), the breakdown rows come in one by one.
    */
   gameOver(score, best, isBest, stats, extra = {}) {
@@ -259,22 +360,44 @@ export class HUD {
       return d;
     }));
     const nx = document.getElementById('over-next');
-    const goal = extra.next || extra.near;
-    nx.classList.toggle('hidden', !goal && !extra.trophies?.length);
+    nx.classList.toggle('hidden', !extra.why);
     nx.replaceChildren();
-    if (extra.trophies?.length) nx.append(el('div', 'tro-new', `Trophy earned: ${extra.trophies.join(', ')}`));
-    if (goal) {
-      const n = goal;
+    if (extra.why) {
       const bar = el('div', 'bar');
       const fill = el('i');
       fill.style.width = '0%';
       bar.append(fill);
-      nx.append(el('span', '', `${extra.next ? 'Next monster' : 'Closest trophy'}: ${n.name} · ${n.text} · ${n.value}/${n.need}`), bar);
-      requestAnimationFrame(() => requestAnimationFrame(() => { fill.style.width = `${Math.round((100 * n.value) / n.need)}%`; }));
+      nx.append(el('b', '', extra.why.text), bar);
+      requestAnimationFrame(() => requestAnimationFrame(() => { fill.style.width = `${Math.round(100 * extra.why.k)}%`; }));
     }
+    this._overRoute(extra.wild, extra.trophies || []);
     this._overXP(extra.xp, extra.missions || [], extra.canSwap);
     this.show('over', true);
     $('gameover').scrollTop = 0;
+  }
+
+  /** Game over, after a Wild Run: the worlds it reached, in order, and the powers it took; then any trophies. */
+  _overRoute(w, trophies) {
+    const box = $('over-route');
+    box.classList.toggle('hidden', !w && !trophies.length);
+    const rows = [];
+    if (w) {
+      const way = el('div', 'or-way');
+      way.setAttribute('aria-label', `Worlds reached: ${w.worlds.length}`);
+      way.append(...w.worlds.map((id) => {
+        const lv = LEVELS[id - 1], s = el('span', 'or-w');
+        s.append(el('span', `landscape ${lv.biome}`), el('small', '', lv.short));
+        return s;
+      }));
+      rows.push(way);
+      if (w.powers.length) {
+        const pw = el('div', 'or-pow');
+        pw.append(...w.powers.map(powerIcon));
+        rows.push(pw);
+      }
+    }
+    for (const t of trophies) rows.push(el('div', 'tro-new', `Trophy earned: ${t}`));
+    box.replaceChildren(...rows);
   }
 
   /** Game over: the Kaiju XP the run earned (the bar fills), missions it finished, looks it unlocked, the next missions. */
@@ -290,6 +413,12 @@ export class HUD {
     head.append(el('b', '', `KAIJU LV ${b.level}`), bar, el('span', 'ox-gain', `+${num(xp.to - xp.from)} XP`));
     if (b.level > a.level) head.append(el('span', 'ox-up', 'LEVEL UP'));
     const rows = [head];
+    if (xp.crystals) rows.push(el('div', 'ox-look', `Level ${b.level}: ${xp.crystals} crystals to spend`));
+    for (const p of xp.powers || []) {
+      const d = el('div', 'ox-look ox-pow');
+      d.append(powerIcon(p.id), `New power on the cards: ${p.name}`);
+      rows.push(d);
+    }
     for (const p of xp.paid) rows.push(el('div', 'ox-done', `Mission complete · ${p.text} · +${p.xp} XP`));
     for (const l of xp.looks) rows.push(el('div', 'ox-look', `New look unlocked: ${l.name} for the ${l.monster}`));
     const ol = el('ol', 'mi-list');
@@ -421,13 +550,12 @@ export class HUD {
     this.levelButtons = levels.map((lv, i) => {
       const b = el('button', 'lvl');
       b.type = 'button';
-      b.setAttribute('role', 'radio');
       const st = el('span', 'st');
       st.append('★'.repeat(lv.stars), Object.assign(el('i'), { textContent: '★'.repeat(3 - lv.stars) }));
       b.title = lv.blurb;
       const landscape = el('span', 'landscape ' + lv.biome);
       landscape.setAttribute('aria-hidden', 'true');
-      b.append(landscape, el('span', 'n', `LEVEL ${lv.id}`), el('span', 'nm', lv.name.replace(/\b\w+/g, (w) => w[0] + w.slice(1).toLowerCase())), st, el('span', 'best', ''));
+      b.append(landscape, el('span', 'n', `LEVEL ${lv.id}`), el('span', 'nm', nice(lv.name)), st, el('span', 'best', ''));
       b.addEventListener('click', (e) => { e.stopPropagation(); onPick(i); b.blur(); });
       return b;
     });
@@ -442,22 +570,16 @@ export class HUD {
       return b;
     });
     $('over-levels').replaceChildren(...this.overLevelButtons);
-    this.tabButtons = levels.map((lv) => {
-      const b = el('button', '', lv.short);
-      b.type = 'button';
-      b.setAttribute('role', 'tab');
-      b.addEventListener('click', (e) => { e.stopPropagation(); this.boardField = lv.field; this.onBoardTab?.(); });
-      return b;
-    });
-    const extra = [['daily', 'Daily'], ['tour', 'Tour'], ['rush', 'Rush']];
-    for (const [field, label] of extra) {
+    // the boards: the Wild Run's two first, then the classic ones
+    const tabs = [['wk', 'This week'], ['wild', 'All time'], ['daily', 'Daily'], ...levels.map((lv) => [lv.field, lv.short]), ['tour', 'Tour'], ['rush', 'Rush']];
+    this.tabButtons = tabs.map(([field, label]) => {
       const b = el('button', '', label);
       b.type = 'button';
       b.setAttribute('role', 'tab');
       b.addEventListener('click', (e) => { e.stopPropagation(); this.boardField = field; this.onBoardTab?.(); });
-      this.tabButtons.push(b);
-    }
-    this.tabFields = [...levels.map((lv) => lv.field), ...extra.map((x) => x[0])];
+      return b;
+    });
+    this.tabFields = tabs.map((t) => t[0]);
     $('board-tabs').replaceChildren(...this.tabButtons);
     this.levels = levels;
   }
@@ -698,17 +820,16 @@ export class HUD {
     $('btn-music').classList.toggle('muted', !on);
   }
 
-  /** Marks the chosen level, shows its blurb and each level's personal best. */
-  setLevel(index, bests) {
-    this.levelButtons.forEach((b, i) => {
-      b.setAttribute('aria-checked', String(i === index));
-      b.querySelector('.best').textContent = bests[i] ? `HI ${pad(bests[i])}` : 'NEW';
-    });
+  /** Each level's personal best on its card, and the Wild Run's under Play. index: the classic level just played, or -1. */
+  setLevel(index, bests, wildBest) {
+    this.levelButtons.forEach((b, i) => { b.querySelector('.best').textContent = bests[i] ? `HI ${pad(bests[i])}` : 'NEW'; });
     this.overLevelButtons.forEach((b, i) => b.setAttribute('aria-pressed', String(i === index)));
-    $('selected-best').textContent = bests[index] ? 'Best ' + pad(bests[index]) : '';
-    $('run-label').textContent = 'Run ' + this.levelButtons[index].querySelector('.nm').textContent;
-    $('lvl-blurb').textContent = this.levels[index].blurb;
-    this.el.boardTitle.querySelector('.lvl-name').textContent = this.levels[index].short;
+    $('selected-best').textContent = wildBest ? 'Best ' + pad(wildBest) : '';
+  }
+
+  /** The very first visit: the title shows only Play and the monster until a run is done. */
+  setNewcomer(on) {
+    document.body.classList.toggle('newcomer', on);
   }
 
   /** Redraws every leaderboard view. level: the level being played or picked; lastRun: the run just ended. */
@@ -732,7 +853,7 @@ export class HUD {
     if (blocked) status = "Your scores aren't saved: your access to this game is view-only. Ask its owner for Contributor access.";
     document.querySelectorAll('.board-status').forEach((s) => {
       const empty = board.status === 'ready' && !board.rows(s.closest('#board') ? tabField : field).length;
-      s.textContent = status || (empty ? ((s.closest('#board') ? tabField : field) === 'daily' ? 'No scores today yet. Set the first one!' : 'No scores on this level yet. Set the first one!') : '');
+      s.textContent = status || (empty ? { daily: 'No scores today yet. Set the first one!', wk: 'A new week: no scores yet. Set the first one!', wild: 'No Wild Runs yet. Set the first score!' }[s.closest('#board') ? tabField : field] || 'No scores on this level yet. Set the first one!' : '');
       s.classList.toggle('alert', blocked);
     });
 
@@ -751,14 +872,14 @@ export class HUD {
     if (!lastRun) return;
     const rank = board.rankOf(field, lastRun.score);
     const label = board.truncated(field) && rank > rows.length ? `${rows.length}+` : `#${rank}`;
-    const where = level.short.toUpperCase();
+    const where = field === 'wk' ? 'THIS WEEK' : `ON ${level.short.toUpperCase()}`;
     this.el.overRank.textContent = lastRun.posted
-      ? `NEW PERSONAL BEST · ${label} ON ${where}`
+      ? `${field === 'wk' ? 'YOUR BEST THIS WEEK' : 'NEW PERSONAL BEST'} · ${label} ${field === 'wk' ? '' : where}`.trim()
       : board.saveError === 'readonly'
         ? `NOT SAVED · VIEW-ONLY ACCESS · WOULD RANK ${label}`
         : board.saveError === 'network'
           ? `COULDN'T SAVE · WOULD RANK ${label}`
-          : `THIS RUN: ${label} ON ${where} · YOUR BEST ${pad(board.myBest(field))}`;
+          : `THIS RUN: ${label} ${where} · YOUR BEST ${pad(board.myBest(field))}`;
     const pick = rows.slice(0, 3);
     if (meIdx >= 3) {
       if (meIdx > 4) pick.push(null);

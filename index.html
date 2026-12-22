@@ -8,7 +8,7 @@
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <title>No Internet Dragon</title>
-    <meta name="claude:search" content="A browser endless runner game in 2D or 3D, in the style of the classic offline runner. Play a giant monster that jumps, ducks, smashes and unleashes its own attack (a prism beam, triple fire, a tooth quake, a sand tornado, a crystal volley, a stampede, a moth swarm or lightning) through a desert outpost, a night city, a volcano fortress, an old jungle, a snowy mountain pass, a cargo harbour by the sea and a hollow of glowing mushrooms at midnight, fighting bosses. Pick monsters and skins, earn trophies, play the Daily Challenge, World Tour and Boss Rush, and climb a company leaderboard." />
+    <meta name="claude:search" content="A browser runner game in 2D or 3D, in the style of the classic offline runner. Play a giant monster that jumps, ducks, smashes and breathes its own attack. In the Wild Run you have three hearts, beat bosses, and choose a power and the next world after each one: desert, night city, volcano, jungle, snowy pass, harbour or a hollow of glowing mushrooms. Pick monsters and skins, finish missions, play the Daily Challenge, classic levels, World Tour and Boss Rush, and climb a company leaderboard that starts afresh every week." />
   </head>
   <body>
     <canvas id="scene" aria-label="Game view"></canvas>
@@ -44,6 +44,7 @@
         </div>
         <div class="scoreboard">
           <div class="score"><span id="hi">HI 00000</span><span id="score">00000</span></div>
+          <div id="wild" class="wild hidden"><span id="hearts" class="hearts" role="img"></span><span id="powers" class="powers"></span></div>
           <div id="combo" class="combo" aria-label="Combo multiplier">
             <span class="gem" aria-hidden="true"></span>
             <span class="chain"><span id="chain-fill"></span></span>
@@ -101,8 +102,9 @@
         <h1>No internet? Go stomp.</h1>
         <button id="btn-start" class="primary">
           <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
-          <span id="run-label">Run</span><kbd>Space</kbd>
+          <span id="run-label">Play</span><kbd>Space</kbd>
         </button>
+        <p class="wild-line">Three hearts. A new power in every world. You pick the way.</p>
         <div class="monster-line">
           <button id="btn-monsters" class="monster-btn" type="button" title="Monsters and skins (B)">
             <span class="lbl">MONSTER</span><b id="monster-name">Kaiju</b><span class="chev" aria-hidden="true">›</span>
@@ -110,17 +112,19 @@
           <span id="selected-best"></span>
           <span class="wallet" id="wallet" title="Crystals to spend on skins"><span class="gem" aria-hidden="true"></span><b>0</b></span>
         </div>
-        <div class="levels" id="levels" role="radiogroup" aria-label="Level"></div>
-        <p class="lvl-blurb" id="lvl-blurb"></p>
         <button id="btn-daily" class="daily-card" type="button" title="Today's Daily Challenge">
           <span class="dc-tag">DAILY</span>
           <span class="dc-body"><b id="daily-what"></b><small id="daily-mod"></small></span>
           <span class="dc-best" id="daily-best"></span>
         </button>
-        <div class="modes">
-          <button id="btn-tour" class="mode-card" type="button"><b>WORLD TOUR</b><small>All seven worlds in one run</small><span class="mc-best" id="tour-best"></span></button>
-          <button id="btn-rush" class="mode-card" type="button"><b>BOSS RUSH</b><small>9 fights in a row</small><span class="mc-best" id="rush-best"></span></button>
-        </div>
+        <details class="classic" id="classic">
+          <summary><b>Classic runs</b><small>One hit ends it. Seven levels, World Tour, Boss Rush.</small></summary>
+          <div class="levels" id="levels" role="group" aria-label="Run a level"></div>
+          <div class="modes">
+            <button id="btn-tour" class="mode-card" type="button"><b>WORLD TOUR</b><small>All seven worlds in one run</small><span class="mc-best" id="tour-best"></span></button>
+            <button id="btn-rush" class="mode-card" type="button"><b>BOSS RUSH</b><small>9 fights in a row</small><span class="mc-best" id="rush-best"></span></button>
+          </div>
+        </details>
         <div class="missions in-card" aria-label="Missions">
           <button class="mi-head" type="button" aria-expanded="false"><b>MISSIONS</b><span class="mi-lvl">KAIJU LV <b class="mi-level">1</b></span><span class="mi-bar"><i></i></span><span class="mi-xp"></span><span class="mi-chev" aria-hidden="true">›</span></button>
           <ol class="mi-list"></ol>
@@ -129,7 +133,7 @@
       </div>
       <div class="title-side">
         <aside id="board-title" class="board-card hidden" aria-label="Company leaderboard">
-          <h2>Company leaderboard · <span class="lvl-name">Desert</span></h2>
+          <h2>Company leaderboard · <span class="lvl-name">This week</span></h2>
           <ol class="board-list"></ol>
           <p class="board-status"></p>
           <button class="link" id="btn-board-more">Full board <kbd>L</kbd></button>
@@ -148,6 +152,7 @@
         <div><span>BEST</span><b id="final-best">00000</b></div>
       </div>
       <div id="new-best" class="hidden">NEW HIGH SCORE</div>
+      <div id="over-next" class="over-next hidden"></div>
       <div class="over-actions">
         <button id="btn-restart" class="restart" aria-label="Run again">
           <svg viewBox="0 0 48 48"><path d="M24 8a16 16 0 1 0 15.5 20h-4.2A12 12 0 1 1 24 12c3.3 0 6.3 1.4 8.5 3.5L26 22h14V8l-4.7 4.7A15.9 15.9 0 0 0 24 8z" /></svg>
@@ -155,10 +160,10 @@
         </button>
         <button id="btn-menu-over" class="over-menu" type="button">Main menu</button>
       </div>
-      <div id="over-next" class="over-next hidden"></div>
+      <div id="over-route" class="over-route hidden"></div>
       <div id="over-xp" class="over-xp hidden" aria-label="Kaiju XP and missions"></div>
       <details id="over-details">
-        <summary>Run details &amp; change level</summary>
+        <summary>Run details &amp; classic levels</summary>
         <div id="over-break" class="over-break" aria-label="Score breakdown"></div>
         <p id="over-stats" class="over-stats"></p>
         <div id="over-board" class="over-board hidden">
@@ -174,7 +179,7 @@
           <div class="skins over-skins" id="over-skins" role="radiogroup" aria-label="Skin"></div>
           <div class="over-shop"><span class="wallet" id="wallet-over" title="Crystals to spend on skins"><span class="gem" aria-hidden="true"></span><b>0</b></span><button class="skin-buy" id="skin-buy-over" type="button" hidden></button></div>
         </div>
-        <p class="hint">Press <kbd>Space</kbd> to run again · <kbd>1–7</kbd> to switch level · <kbd>Esc</kbd> menu</p>
+        <p class="hint">Press <kbd>Space</kbd> to run again · <kbd>1–7</kbd> to run a classic level · <kbd>Esc</kbd> menu</p>
       </details>
     </section>
 
@@ -208,6 +213,13 @@
         <p class="board-status"></p>
         <ol class="board-list"></ol>
       </div>
+    </section>
+
+    <section id="choice" class="hidden" role="dialog" aria-labelledby="choice-title">
+      <h2 id="choice-title">Choose a power</h2>
+      <p id="choice-sub"></p>
+      <div class="picks" id="choice-cards"></div>
+      <p class="hint choice-keys">Press <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd>, or <kbd>←</kbd> <kbd>→</kbd> and <kbd>Enter</kbd></p>
     </section>
 
     <section id="pause" class="hidden" role="dialog" aria-label="Paused">
@@ -254,10 +266,10 @@
           <dt><kbd>V</kbd></dt><dd>2D or 3D view</dd>
           <dt><kbd>P</kbd> <kbd>Esc</kbd></dt><dd>Pause</dd>
           <dt><kbd>M</kbd> <kbd>N</kbd></dt><dd>Sound, music on or off</dd>
-          <dt><kbd>1–7</kbd></dt><dd>Pick a level</dd>
+          <dt><kbd>1–3</kbd></dt><dd>Take a card (or ← → and Enter)</dd>
           <dt><kbd>B</kbd> <kbd>L</kbd> <kbd>K</kbd></dt><dd>Monsters, leaderboard, next skin</dd>
         </dl>
-        <button id="btn-tutorial" class="menu-btn set-tutorial" type="button">Play Bootcamp again on the next Desert run</button>
+        <button id="btn-tutorial" class="menu-btn set-tutorial" type="button">Play Bootcamp (learn the moves)</button>
         <p class="set-touch">On a touch screen: tap anywhere to jump; the buttons duck, smash, breathe and rage.</p>
       </div>
     </section>

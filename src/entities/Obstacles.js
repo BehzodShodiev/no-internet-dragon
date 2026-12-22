@@ -208,7 +208,7 @@ export function buildPterodactyl(materials) {
 
 // ---------------------------------------------------------------------------
 
-const SPAWN_X = 120;
+export const SPAWN_X = 120;
 const DESPAWN_X = -25;
 // Destroyed structures don't vanish: they leave the active list (nothing collides with them or answers
 // them any more) and sink into the ground with a slight tilt over WRECK_TIME seconds.
@@ -419,6 +419,7 @@ export class Obstacles {
     this.lastType = null;
     this.repeat = 0;
     this.nextGap = 30;
+    this.ease = 1; // a Wild Run's first worlds leave more room between obstacles (never less than 1)
     this.uidSeq = 0;
   }
 
@@ -454,6 +455,24 @@ export class Obstacles {
     this.warnings.length = 0;
     this.director.reset(hash32(this.seed, 0xd1ec));
     this.rushT = 0;
+    this.fillX = null;
+    this.holdSpawns = false;
+  }
+
+  /**
+   * Wild Run: the next stretch is laid at once, near to far, from x units ahead (behind a Crystal Rush, if one is
+   * running). Normally everything comes in from the far end, which leaves about 8 empty seconds at these speeds.
+   * Gaps, set pieces and the spawn stream are the usual ones; only what fires is left out (it needs its full run-in).
+   */
+  startFill(x) {
+    this.fillX = x;
+    this.pendingShooter = false;
+    this.director.queue.length = 0;
+  }
+
+  /** Where a stretch laid behind a Crystal Rush of t seconds may start: past its last crystal, with time to look up. */
+  rushEnd(t, speed) {
+    return 12 + Math.max(11, speed) * (t - RUSH_TAIL) + 0.9 * speed;
   }
 
   /**
@@ -1416,6 +1435,20 @@ export class Obstacles {
       }
     }
     if (!this.spawning) return;
+    if (this.fillX != null) {
+      this.fillX -= speed * dt;
+      while (this.fillX != null) {
+        this.firstSpawnX = this.fillX;
+        const n = this.active.length;
+        this._spawnNext(speed, dist, hard, Infinity);
+        const o = this.active[n];
+        this.fillX = o.x + o.width / 2 + this.nextGap;
+        if (this.fillX >= SPAWN_X) this.fillX = null; // the far end: from here on they come in as usual
+      }
+      this.firstSpawnX = null;
+      return;
+    }
+    if (this.holdSpawns) return; // Wild Run: the boss is close, and the track should be clear when it comes
     if (this.rushT > 0) {
       this.rushT -= dt; // Crystal Rush: nothing spawns (see startRush)
       return;
@@ -1464,7 +1497,7 @@ export class Obstacles {
     let scripted = null;
     if (this.pendingShooter) type = this.pendingShooter; // 'tank' or 'heli', held back for room to fire
     else if (this.script.length) {
-      scripted = item = this.script.shift(); // Bootcamp: one taught obstacle at a time
+      scripted = item = this.script.shift(); // Bootcamp, or a newcomer's first run: one taught obstacle at a time
       type = item.type;
     } else {
       piece = dir.start(this.stage, speed, this.cycle, this.rand);
@@ -1482,7 +1515,7 @@ export class Obstacles {
     // set-piece tanks never fire: the convoy itself is the threat. Gunner helicopters fly with the army
     // (Army Outpost, City Siege, Inferno Fortress).
     const gunnerOk = type === 'heli' && GUNNER_STAGES[this.stage] != null && this.cycle >= GUNNER_STAGES[this.stage];
-    if ((type === 'tank' || gunnerOk) && !item) {
+    if ((type === 'tank' || gunnerOk) && !item && this.fillX == null) {
       shooter = !!this.pendingShooter || this.rand() < (type === 'tank'
         ? Math.min(0.8, 0.45 + 0.1 * (this.cycle + this.levelTight))
         : Math.min(0.5, 0.25 + 0.08 * (this.cycle + this.levelTight)));
@@ -1542,7 +1575,7 @@ export class Obstacles {
     else if (type === 'drifter') o = this._spawnDrifter(speed);
     else if (type === 'sporepod') o = this._spawnSporePod();
     else {
-      const maxCount = speed < 13 ? 1 : speed < 17 ? 2 : 3;
+      const maxCount = this.ease > 1.3 ? 1 : speed < 13 ? 1 : speed < 17 ? 2 : 3; // (a Wild Run's first world: one at a time)
       o = this._spawnCactus(type, item?.n ? Math.min(item.n, maxCount) : 1 + Math.floor(this.rand() * maxCount));
     }
     if (piece) this.onPiece?.(piece, o);
@@ -1554,6 +1587,7 @@ export class Obstacles {
     const airborne = !!AIRBORNE[type];
     const flyer = airborne && !o.shooter && type !== 'vinepod' && type !== 'hook'; // (a crane's load hangs from its crane: it rides with the ground) // flies in faster than the ground (a gunner hovers in place, like a tank)
     if (!airborne) o.y = 0;
+    const far = this.fillX ?? SPAWN_X; // how far it travels to the monster
     o.x = (this.firstSpawnX ?? SPAWN_X) + o.width / 2;
     this.firstSpawnX = null;
     // 3D: traffic, tanks and flyers can come in from the side; they lock onto the track by x = 50, long
@@ -1564,7 +1598,7 @@ export class Obstacles {
     }
     // Flyers and chargers move faster than the ground scrolls and would eat into the gap behind the
     // previous obstacle on the way in; push them back by that amount plus time to land and duck.
-    if (flyer || CHARGERS[type]) o.x += o.vx * (SPAWN_X / Math.max(1, speed)) + speed * 0.3;
+    if (flyer || CHARGERS[type]) o.x += o.vx * (far / Math.max(1, speed)) + speed * 0.3;
     o.group.position.set(o.x, o.y, 0);
     this.active.push(o);
     this.spawnIdx++;
@@ -1588,7 +1622,8 @@ export class Obstacles {
       const [a, b] = GAP[dir.phase];
       this.nextGap = minGap + (a + this.rand() * (b - a)) * (maxGap - minGap);
     }
-    if (scripted) this.nextGap = Math.max(this.nextGap, speed * 2.6 + 12); // Bootcamp: room to breathe between lessons
+    this.nextGap *= this.ease;
+    if (scripted) this.nextGap = Math.max(this.nextGap, speed * (scripted.gap || 2.6) + 12); // room to breathe between lessons
     // crystal arcs ride with the ground; a charger would outrun its own and break the combo, so it gets none
     if (!airborne && !CHARGERS[type]) this._layCrystals(o, speed, long);
   }

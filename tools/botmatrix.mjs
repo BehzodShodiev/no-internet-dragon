@@ -4,6 +4,9 @@
 //        [--seeds 101,202] [--loops 4] [--sim 10] [--workers 3] [--max 1500] [--url URL] [--quick]
 // --max: game seconds per run before giving up on reaching the loop count (counted as a pass, flagged).
 // --quick: one seed, 2 loops. A JSON report is written to the OS temp folder.
+// --modes tour,rush,wild: the modes instead of the levels. A Wild Run is measured in worlds (--worlds 8): each seed
+// starts in another world and takes its cards by its seed (every second one always takes the hardest world, with
+// Turbo switched on from the start), and a lost heart fails the run like a death. --powers a,b: switch these on instead.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -22,6 +25,7 @@ const loops = Number(A.loops || (quick ? 2 : 4));
 const sim = Number(A.sim || 10);
 const workers = Number(A.workers || 3);
 const maxGame = Number(A.max || 1500);
+const worlds = Number(A.worlds || (quick ? 4 : 8));
 const bot = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'bot.js'), 'utf8');
 
 const jobs = [];
@@ -32,7 +36,14 @@ if (dailyN) {
   for (let k = 0; k < dailyN; k++) for (const view of views) jobs.push({ daily: today + k, view });
 } else if (A.modes) {
   // --modes tour,rush: each mode in 2D and 3D with every monster
-  for (const mode of String(A.modes).split(',')) for (const view of views) for (const monster of monsters) jobs.push({ mode, view, monster, seed: seeds[0], level: 1 });
+  for (const mode of String(A.modes).split(',')) {
+    if (mode !== 'wild') { for (const view of views) for (const monster of monsters) jobs.push({ mode, view, monster, seed: seeds[0], level: 1 }); continue; }
+    let n = 0;
+    for (const seed of seeds) for (const view of views) for (const monster of monsters) {
+      const hard = n % 2 === (view === '3d' ? 1 : 0);
+      jobs.push({ mode, view, monster, seed: seed + n, level: 1, world: (n++ % 7) + 1, cards: hard ? 'hard' : '', powers: A.powers ? list(A.powers) : hard ? ['turbo'] : [] });
+    }
+  }
 } else for (const seed of seeds) for (const level of levels) for (const view of views) for (const monster of monsters) jobs.push({ level, view, monster, seed });
 
 const { url, close } = await serve(A.url);
@@ -53,7 +64,7 @@ async function runJob(s, j) {
       return JSON.stringify({ level: g.level.id, monster: g.monster.id, seed: g.seedBase, mod: g.daily.mod.id }); })()`);
     Object.assign(j, JSON.parse(d));
   }
-  const setup = j.daily ? j.monster : await s.evaluate(`(() => { const g = window.__game; ${j.mode ? `g.setMode('${j.mode}');` : `g.selectLevel(${j.level - 1}, true);`}
+  const setup = j.daily ? j.monster : await s.evaluate(`(() => { const g = window.__game; ${j.mode === 'wild' ? `g.wildStart = ${j.world}; window.__cards = '${j.cards}'; window.__powers = ${JSON.stringify(j.powers)};` : ''} ${j.mode ? `g.setMode('${j.mode}');` : `g.selectLevel(${j.level - 1}, true);`}
     if (g.rig.mode !== '${j.view}') { g.rig.setMode('${j.view}'); g.rig.raw = g.rig.blend = '${j.view}' === '3d' ? 1 : 0; g.hud.setView('${j.view}'); }
     g.selectMonster('${j.monster}', true); return g.monster.id + '/' + g.level.id + '/' + g.rig.mode; })()`);
   if (typeof setup !== 'string' || !setup.startsWith(j.monster)) return { ...j, error: 'setup ' + JSON.stringify(setup) };
@@ -65,17 +76,18 @@ async function runJob(s, j) {
   const start = await s.evaluate('window.__game.time');
   for (;;) {
     await sleep(1500);
-    const st = await s.evaluate(`(() => { const g = window.__game, B = window.__bot; return { t: g.time, loops: g.stages.cycle, deaths: B.deaths + B.saves, score: g.score | 0, stage: g.stages.number, gunships: g.bossesDowned, state: g.state, monster: g.monster.id, level: g.level.id, seed: g.seedBase }; })()`);
+    const st = await s.evaluate(`(() => { const g = window.__game, B = window.__bot; return { t: g.time, loops: g.stages.cycle, worlds: g.wild ? g.wild.depth + 1 : 0, deaths: B.deaths + B.saves, score: g.score | 0, stage: g.stages.number, gunships: g.bossesDowned, state: g.state, monster: g.monster.id, level: g.level.id, seed: g.seedBase }; })()`);
     if (!st || st.__error) return { ...j, error: 'eval ' + JSON.stringify(st) };
     // the run must still be the one that was asked for (a page reload would silently swap it)
     if (st.monster !== j.monster || (!j.mode && st.level !== j.level) || st.seed !== j.seed) return { ...j, error: `wrong run: ${st.monster} L${st.level} seed ${st.seed}` };
     const gameT = st.t - start;
-    if (st.deaths > 0 || st.loops >= loops || gameT > maxGame) {
+    const done = j.mode === 'wild' ? st.worlds >= worlds : st.loops >= loops;
+    if (st.deaths > 0 || done || gameT > maxGame) {
       const B = await s.evaluate('JSON.stringify(window.__bot)');
       const b = JSON.parse(B);
       // a Sandform save (the Dune Golem) is a hit the bot took: it counts as a death, so the check stays strict
       return { ...j, deaths: b.deaths + b.saves, saves: b.saves, loops: st.loops, gameTime: Math.round(gameT), score: b.maxScore, stage: st.stage, gunships: st.gunships,
-        jumps: b.jumps, ducks: b.ducks, smashes: b.smashes, bossTimes: b.bossTimes, glides: b.glides, drops: b.drops, timedOut: st.loops < loops && st.deaths === 0, log: b.log };
+        jumps: b.jumps, ducks: b.ducks, smashes: b.smashes, bossTimes: b.bossTimes, glides: b.glides, drops: b.drops, timedOut: !done && st.deaths === 0, worlds: b.worlds, route: b.route, log: b.log };
     }
   }
 }
@@ -93,9 +105,9 @@ await Promise.all(Array.from({ length: Math.min(workers, jobs.length) }, async (
       try { r = await runJob(s, j); } catch (e) { r = { ...j, error: String(e) }; }
     }
     results.push(r);
-    const tag = j.mode ? `${j.mode} ${j.view} ${j.monster.padEnd(8)}` : j.daily ? `day ${j.daily} ${j.mod} L${j.level} ${j.view} ${String(j.monster).padEnd(8)}` : `L${j.level} ${j.view} ${j.monster.padEnd(8)} seed ${j.seed}`;
+    const tag = j.mode === 'wild' ? `wild ${j.view} ${j.monster.padEnd(9)} seed ${j.seed} from ${j.world}${j.powers.length ? ` +${j.powers}` : ''}${j.cards ? ` ${j.cards}` : ''}` : j.mode ? `${j.mode} ${j.view} ${j.monster.padEnd(8)}` : j.daily ? `day ${j.daily} ${j.mod} L${j.level} ${j.view} ${String(j.monster).padEnd(8)}` : `L${j.level} ${j.view} ${j.monster.padEnd(8)} seed ${j.seed}`;
     if (r.error) console.log(`ERROR ${tag}: ${r.error}`);
-    else console.log(`${r.deaths ? 'FAIL ' : r.timedOut ? 'SLOW ' : 'pass '} ${tag}: ${r.deaths} deaths, loop ${r.loops}, ${r.gameTime}s game, score ${r.score}, ${r.gunships} gunships${r.glides ? `, ${r.glides} glides` : ''}`);
+    else console.log(`${r.deaths ? 'FAIL ' : r.timedOut ? 'SLOW ' : 'pass '} ${tag}: ${r.deaths} deaths, ${r.worlds ? `world ${r.worlds}` : `loop ${r.loops}`}, ${r.gameTime}s game, score ${r.score}, ${r.gunships} gunships${r.glides ? `, ${r.glides} glides` : ''}`);
     if (r.deaths) for (const d of r.log) console.log('   death:', JSON.stringify(d));
   }
   await s.close();

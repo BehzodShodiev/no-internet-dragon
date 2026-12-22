@@ -5,12 +5,12 @@ import { CameraRig } from './CameraRig.js';
 import { Input } from './Input.js';
 import { AudioEngine } from './Audio.js';
 import { HUD } from './HUD.js';
-import { Leaderboard } from './Leaderboard.js';
+import { Leaderboard, today, weekOf } from './Leaderboard.js';
 import { Stages, LEVELS } from './Stages.js';
 import { Dragon, DRAGON_SCALE, HD_VARIANTS } from '../entities/Dragon.js';
 import { Moth } from '../entities/Moth.js';
 import { StormWing } from '../entities/StormWing.js';
-import { Obstacles, SMASH, SILENT, TALL } from '../entities/Obstacles.js';
+import { Obstacles, SMASH, SILENT, TALL, SPAWN_X } from '../entities/Obstacles.js';
 import { TRAITS, BREATH_TIME, DIVE_FALL, DIVE_WINDOW, BASH, SAND, FIELD } from './Traits.js';
 import { Crystals } from '../entities/Crystals.js';
 import { Gunship } from '../entities/Boss.js';
@@ -21,13 +21,14 @@ import { Beast } from '../entities/Beast.js';
 import { AuroraSerpent } from '../entities/AuroraSerpent.js';
 import { Tidewarden } from '../entities/Tidewarden.js';
 import { Lanternmaw } from '../entities/Lanternmaw.js';
-import { SCRIPT, PROMPTS, COACH_SLOW, COACH_WAIT, ANSWERS, wantsBootcamp } from './Bootcamp.js';
+import { SCRIPT, OPENING, PROMPTS, COACH_SLOW, COACH_WAIT, ANSWERS, REMIND, REMIND_RUNS, wantsBootcamp, isNewcomer } from './Bootcamp.js';
 import { ACHIEVEMENTS, checkTrophies, grant, closestTrophy, trophyProgress } from './Achievements.js';
 import { dailyFor, dayId } from './Daily.js';
 import { MODES, worldLevel, timeBonus } from './Modes.js';
+import { WildRun, WILD, POW, POWER, POWERS } from './WildRun.js';
 import { SKINS } from '../entities/Skins.js';
 import { MONSTERS } from '../entities/Monsters.js';
-import { Progress, kaijuLevel } from './Progress.js';
+import { Progress, kaijuLevel, LEVEL_CRYSTALS } from './Progress.js';
 import { Missions, TIER_XP } from './Missions.js';
 import { PerfMonitor } from './PerfMonitor.js';
 import { Terrain } from '../world/Terrain.js';
@@ -47,6 +48,7 @@ import { Particles, BreathBeam, Footprints } from '../world/Particles.js';
 import { Teeth } from '../world/Teeth.js';
 import { AttackKit, Tornado, Volley, Stampede, Swarm, Storm } from '../world/Attacks.js';
 import { Shards } from '../world/Shards.js';
+import { PowerShards } from '../world/PowerShards.js';
 import { ContactShadows } from '../world/ContactShadows.js';
 import { runAOQueue } from '../gfx/ao.js';
 import * as TX from '../gfx/textures.js';
@@ -261,6 +263,12 @@ export class Game {
       blast: (x, y, size) => this._blast(x, y, size),
       onGone: () => this._afterBoss(),
     };
+    // the Wild Run (WildRun.js): the run's rules while one is on, else null
+    this.wild = null;
+    this.wildRules = WILD; // tests: the numbers of the Wild Run (tools/clumsy.mjs --tune)
+    this.wildStart = 0; // tests: the world every Wild Run starts in (0: as the seed says)
+    this.abil = {}; // abilities in this run (see has)
+    this.runK = 1; // points factor of the world and of Turbo
     // one-time hints already shown (remembered across visits)
     try { this.tips = JSON.parse(store.get('dragon.tips', '{}')) || {}; } catch { this.tips = {}; }
     this._resetRun();
@@ -268,8 +276,22 @@ export class Game {
 
   /** Per-run state shared by the first start and every restart. */
   _resetRun() {
-    if (this.modeRun && this.level.id !== this.modeRun.stages[0].world && this.obstacles) { this.level = worldLevel(this.modeRun, this.modeRun.stages[0].world); }
     this.seed = this.daily ? this.daily.seed : (this.seedBase + this.runCount++) >>> 0;
+    if (this.modeRun?.wild) this._newWild(this.seed);
+    else {
+      this.wild = null;
+      if (this.modeRun && this.level.id !== this.modeRun.stages[0].world && this.obstacles) this.level = worldLevel(this.modeRun, this.modeRun.stages[0].world);
+    }
+    this._applyPowers();
+    this.choice = null; // the cards on screen (state 'choice')
+    this.choiceDue = 0; // seconds since a choice came due, waiting for a safe moment (0: none)
+    this.rampT = 0; // the world eases back into motion after a choice
+    this.hurtT = 0; // seconds left of the safety after a hit
+    this.bossHurt = false; // a heart was lost in this boss fight
+    this.lesson = null; // a newcomer's first run: the prompts still to come (see _coach)
+    this.remind = ''; // what the next obstacle of that kind should prompt again (see _hurt)
+    this.runT = 0; // seconds of play
+    this.runDay = today(); // the day (and so the week) its score counts for
     this.airJumps = 1; // the Hydra's WING FLAP
     this.sandLeft = 1; // the Dune Golem's SANDFORM: one per stage
     this.sandSaves = 0;
@@ -340,10 +362,22 @@ export class Game {
       this.hud.setBoss('', -1, 0);
       this.hud.setCombo(1, 0);
       this.hud.setRage(0, false, false);
+      this.hud.hideChoice();
+      this.hud.coach('');
+      this._showWild();
       this.hud.resetRival();
       this.hud.setWarnings([]);
       this.audio.setRotor(0);
     }
+  }
+
+  /** A run is on (or held by the pause menu or a choice): nothing heavy may change now. */
+  _inRun() {
+    return this.state === 'running' || this.state === 'intro' || this.state === 'dying' || this.state === 'paused' || this.state === 'choice';
+  }
+
+  _startPace() {
+    return this.wild ? this.wild.startPace : CFG.startSpeed * this.level.pace;
   }
 
   /** Lays out the current level's world: biome, city or volcano set dressing, time of day, first stage. */
@@ -376,7 +410,12 @@ export class Game {
 
   /** Points for a scoring event: the combo multiplier and the skin's build (or the monster's score factor) both apply. */
   _pts(base) {
-    return Math.round(base * this.mult * this.scoreK);
+    return Math.round(base * this.mult * this.scoreK * this.runK);
+  }
+
+  /** Whether the monster has an ability in this run: its own, or a power taken on the way (Wild Run). */
+  has(id) {
+    return this.abil[id] === true;
   }
 
   /** The current monster's roar (the Moth Queen's is a high cry). */
@@ -539,6 +578,7 @@ export class Game {
     const wasDaily = this.daily;
     this.daily = null;
     this.modeRun = null;
+    this.wild = null;
     if (wasDaily && this._dailyPrev && this._dailyPrev !== this.monster.id) this.selectMonster(this._dailyPrev);
     index = (index + LEVELS.length) % LEVELS.length;
     this.levelIndex = index;
@@ -565,6 +605,8 @@ export class Game {
   setDaily(day = dayId()) {
     if (this.state !== 'title' && this.state !== 'over') return null;
     if (!this.daily) this._dailyPrev = this.monster.id;
+    this.modeRun = null;
+    this.wild = null;
     const d = (this.daily = dailyFor(day));
     this.level = d.level;
     this.stages.setLevel(d.level);
@@ -584,15 +626,19 @@ export class Game {
     return d;
   }
 
-  // ------------------------------------------------------------------ World Tour and Boss Rush
-  /** Sets up a mode ('tour' | 'rush') in its first world, without starting it. */
+  // ------------------------------------------------------------------ the Wild Run, World Tour and Boss Rush
+  /** Sets up a mode ('wild' | 'tour' | 'rush') in its first world, without starting it. */
   setMode(id) {
-    if (this.state !== 'title' && this.state !== 'over') return null;
+    if (this.state !== 'title' && this.state !== 'over' && this.state !== 'loading') return null;
     const mode = MODES[id];
     if (this.daily) this.selectLevel(this.levelIndex, true); // leaves the daily (and its featured monster)
     this.modeRun = mode;
-    this.level = worldLevel(mode, mode.stages[0].world);
-    this.stages.setLevel({ ...this.level, stages: mode.stages });
+    if (mode.wild) this._newWild((this.seedBase + this.runCount) >>> 0); // the next run's: the title shows where it starts
+    else {
+      this.wild = null;
+      this.level = worldLevel(mode, mode.stages[0].world);
+      this.stages.setLevel({ ...this.level, stages: mode.stages });
+    }
     this.hud.boardField = mode.field;
     if (this.obstacles) {
       this.obstacles.reset();
@@ -617,13 +663,29 @@ export class Game {
   }
 
   _modeBest(mode) {
-    return Math.max(Number(store.get(`dragon.hi.${mode.id}`, '0')) || 0, this.board.myBest(mode.field));
+    return Math.max(Number(store.get(`dragon.hi.${mode.id}`, '0')) || 0, this.board.myBest(mode.bestField || mode.field));
   }
 
-  /** A mode's run starts: a Boss Rush opens on a boss (with the breath full). */
+  _firstBanner() {
+    if (this.wild) return { sub: 'WILD RUN', title: this.level.name };
+    return { sub: `LEVEL ${this.level.id} · STAGE 1`, title: this.stages.current.title };
+  }
+
+  /** A mode's run starts: a Boss Rush opens on a boss (with the breath full), a Wild Run with its track already laid. */
   _modeStart() {
     const m = this.modeRun;
     if (!m) return;
+    if (this.wild) {
+      if (isNewcomer(this, store)) {
+        this.lesson = { wait: null, acts: {}, boss: false };
+        this.pendingBanner = null; // the first prompt goes where the banner would be
+        this.obstacles.script = OPENING.map((s) => ({ ...s }));
+      }
+      this.obstacles.ease = this.wild.ease;
+      const v = this._startPace() * (1 + (CFG.pace3d - 1) * this.rig.blend);
+      this.obstacles.startFill(Math.max(40, 2.4 * v + 6));
+      return;
+    }
     if (m.breathFull) this.charge = 1;
     if (this.stages.current.boss) this._enterStage(this.stages.current);
   }
@@ -633,8 +695,8 @@ export class Game {
    * become that world's, and the sky, ground, scenery, city or volcano, sound and rules follow.
    */
   _switchWorld(world) {
-    const lv = (this.level = worldLevel(this.modeRun, world));
-    this._event('world', world);
+    const lv = (this.level = this.wild ? this.wild.level() : worldLevel(this.modeRun, world));
+    if (!this.wild) this._event('world', world); // (a mission of the World Tour's)
     this.env.setBiome(lv.biome, false);
     this.audio.setBiome(lv.biome);
     this.scenery.setBiome(lv.biome);
@@ -652,7 +714,145 @@ export class Game {
     this.flash = 0.45;
     this.flashColor.setRGB(1, 0.92, 0.8);
     this._dustBurst(2, 50, 6);
-    this.hud.toast(`Entering ${lv.name}`, 1800);
+    if (!this.wild) this.hud.toast(`Entering ${lv.name}`, 1800); // (a Wild Run names it in the banner)
+  }
+
+  // ------------------------------------------------------------------ the Wild Run: hearts, powers, choices (rules: WildRun.js)
+  /** A fresh Wild Run for a seed, and the level settings of the world it starts in. */
+  _newWild(seed) {
+    const st = this.progress.stats;
+    this.wild = new WildRun({ seed, runs: st.runs || 0, level: kaijuLevel(st.xp || 0).level, trait: this.monster.trait, world: this.wildStart });
+    this.level = this.wild.level();
+    this.stages.setLevel(this.level);
+  }
+
+  /** What this run's abilities are and what its points are worth: once per run, and after every choice. */
+  _applyPowers() {
+    const a = (this.abil = {});
+    if (this.monster.trait) a[this.monster.trait] = true;
+    if (this.wild) for (const p of this.wild.powers) a[p] = true;
+    this.runK = this.wild ? this.wild.scoreK : 1;
+    this.rageTime = a.rage ? POW.rageTime : CFG.rageTime;
+    this.turboK = a.turbo ? POW.turboPace : 1;
+  }
+
+  /** The hearts and powers under the score, and the shards around the monster. */
+  _showWild(lost = false) {
+    this.hud.setWild(this.wild, lost);
+    this.powerShards.set(this.wild ? this.wild.powers : null);
+  }
+
+  /** A hit in a Wild Run: it takes a heart and the combo, breaks what was hit and leaves a moment of safety. */
+  _hurt(hit) {
+    const w = this.wild;
+    const alive = w.hurt();
+    this.lastHit = hit; // (the test tools report what it was)
+    this.bossHurt = true;
+    this.progress.add('hits');
+    this._showWild(true);
+    if (!alive) return this._die();
+    hit.dead = true;
+    this._explode(hit, 0);
+    if (this.chain >= 3 && !this.has('iron')) this.hud.comboBroken();
+    this._setChain(this.has('iron') ? Math.floor(this.chain / 2) : 0);
+    this.graceT = this.hurtT = WILD.hurtTime;
+    this.slowT = Math.max(this.slowT, 0.22);
+    this.flash = 0.4;
+    this.flashColor.setRGB(1, 0.18, 0.08);
+    this.rig.shake(0.7);
+    this.audio.hit((this.monster.voice ?? 1) * 1.15, this.monster.sound?.roar);
+    this._haptic(60);
+    this._dustBurst(1.1, 24, 2.6);
+    const need = this.obstacles.respond(hit);
+    if (!this.sim && (this.progress.stats.runs || 0) < REMIND_RUNS && REMIND.includes(need)) this.remind = need;
+    this._popup(w.hearts === 1 ? 'LAST HEART!' : `${w.hearts} HEARTS LEFT`, 1.5, 3.8, 'hurt');
+  }
+
+  /** A choice is due: it opens at the first safe moment (on the ground, nothing about to arrive). */
+  _tryChoice(realDt) {
+    this.choiceDue += realDt;
+    if (!this.grounded || this.sandT > 0) return;
+    if (this.choiceDue < 3) {
+      for (const o of this.obstacles.active) {
+        if (!o.dead && !o.reflected && o.x > -3 && (o.x - o.width / 2 - 2.6) / Math.max(1, this.speed + o.vx) < 0.6) return;
+      }
+    }
+    this._openChoice();
+  }
+
+  _openChoice() {
+    const w = this.wild;
+    this.choiceDue = 0;
+    this.choice = { cards: w.offer(), t: 0, sel: 0 };
+    this.state = 'choice';
+    this.dragon.group.visible = true; // (it may be flickering after a hit)
+    this.audio.setRotor(0);
+    this.audio.setTreads(0);
+    if (this.lesson?.wait) { this.lesson.wait = null; this.hud.coach(''); }
+    this.audio.ui('open');
+    this.hud.setWarnings([]);
+    this.hud.showChoice(w, this.choice.cards, this.coarseMQ.matches, (i) => this._choose(i));
+  }
+
+  /** Moves the selection (the arrow keys). */
+  _moveChoice(d) {
+    const c = this.choice;
+    c.sel = (c.sel + d + c.cards.length) % c.cards.length;
+    this.hud.selectChoice(c.sel);
+    this.audio.ui('hover');
+  }
+
+  /** Takes card i: its power, then on through this world or into the next one. */
+  _choose(i) {
+    const c = this.choice, w = this.wild;
+    if (this.state !== 'choice' || !c || c.t < WILD.lock || !c.cards[i]) return;
+    const card = c.cards[i];
+    this.choice = null;
+    this.hud.hideChoice();
+    this.state = 'running';
+    this.last = performance.now();
+    w.take(card);
+    this._applyPowers();
+    this.audio.ui('select');
+    this.audio.charged();
+    const p = POWER[card.power];
+    if (card.power === 'sand') this.sandLeft = 1;
+    if (this.has('glass')) { this.rage = this.rageT > 0 ? this.rage : 0; this.rageReady = false; }
+    if (card.bonus) {
+      const pts = this._pts(card.bonus);
+      this.score += pts;
+      this.tally.boss += pts;
+      this._popup(`+${pts.toLocaleString('en-US')}`, 2, 3.6, 'big');
+    }
+    if (p) this._event('power');
+    this._showWild();
+    this.powerShards.burst();
+    this.graceT = Math.max(this.graceT, WILD.resumeGrace);
+    this.rampT = 0.6;
+    if (card.world) this._wildWorld(card.world);
+    const name = p ? p.name : 'BONUS POINTS';
+    if (card.world) this.hud.banner(`WORLD ${w.depth + 1} · ${name}`, this.level.name, 'clear');
+    else this.hud.banner('NEW POWER', name, 'clear');
+    if (p) this.hud.toast((this.coarseMQ.matches && p.touch) || p.key, 3200);
+  }
+
+  /** The chosen world opens on a short river of crystals, with its first obstacles already in sight behind it. */
+  _wildWorld(world) {
+    const w = this.wild, o = this.obstacles;
+    const st = this.stages.afterBoss(this.dist);
+    this._switchWorld(world);
+    this.progress.add('worlds');
+    this.progress.max('bestWorld', w.depth + 1);
+    this._event('reach', w.depth + 1);
+    this.sandLeft = 1;
+    o.cycle = w.cycle;
+    o.ease = w.ease;
+    o.spawning = true;
+    o.holdSpawns = false;
+    this._enterStage(st);
+    o.startRush(WILD.rush, this.speed);
+    o.rushT = 0;
+    o.startFill(o.rushEnd(WILD.rush, this.speed));
   }
 
   /** Plays today's challenge (from the title or the game-over screen). */
@@ -803,6 +1003,7 @@ export class Game {
     this.burstRing.visible = false;
     this.burstRing.renderOrder = 3;
     scene.add(this.burstRing);
+    this.powerShards = new PowerShards(scene); // a glowing shard around the monster for every power taken
     this.contact = new ContactShadows(scene, tex.dot);
     this.footprints = new Footprints(tex.footprint);
     scene.add(this.footprints.mesh);
@@ -810,7 +1011,7 @@ export class Game {
     this.renderer.setup(scene, this.camera, this.env.light);
     // Auto quality asks for another preset: applied now on menus, or when the current run ends
     this.renderer.onPreset = (name) => {
-      if (this.state === 'running' || this.state === 'intro' || this.state === 'dying' || this.state === 'paused') this.pendingPreset = name;
+      if (this._inRun()) this.pendingPreset = name;
       else this._autoPreset(name);
     };
     this._setQuality(this.settings.quality, false);
@@ -826,6 +1027,7 @@ export class Game {
     // restore the saved skin and monster (selectSkin would switch to the Kaiju, so only mark the swatch)
     this.hud.setSkin(this.skinIndex);
     this.selectMonster(this.monster.id);
+    this.setMode('wild');
     this.hud.setHi(this.hi);
     this.hud.setScore(0, 0);
     this.hud.setView(this.rig.mode);
@@ -962,6 +1164,7 @@ export class Game {
     this.sparks.emit(4, 1, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1);
     this.shards.emit(4, 1, 0, 0, 0, 0, 1, 1);
     this.burstRing.visible = true;
+    this.powerShards.sample();
     this.dust.update(0, 0);
     this.sparks.update(0, 0);
     this.shards.update(0, 0);
@@ -1017,12 +1220,13 @@ export class Game {
     this.sparks.clear();
     this.shards.clear();
     this.burstRing.visible = false;
+    this.powerShards.set(null);
     this.footprints.clear();
   }
 
   _bindUI() {
     const inp = this.input;
-    inp.allowUi = () => this.state !== 'running' && this.state !== 'intro' && this.state !== 'dying';
+    inp.allowUi = () => this.state === 'paused' || !this._inRun();
     // interface sounds: a soft tick when the mouse moves onto a button, a click when one is pressed
     let hovered = null;
     document.addEventListener('pointerover', (e) => {
@@ -1041,20 +1245,23 @@ export class Game {
     inp.on('duck', () => { if (this.state === 'title') this.audio.init(); });
     inp.on('breath', () => this._breath());
     inp.on('rage', () => this._triggerRage());
-    // on the title screen → / ← and 1-7 pick the level; in a run → smashes
-    inp.on('smash', () => (this.state === 'title' ? this.selectLevel(this.levelIndex + 1) : this._smash()));
-    inp.on('prev', () => { if (this.state === 'title') this.selectLevel(this.levelIndex - 1); });
-    // picking a level: on the title it changes the world behind the menu; on game over it starts a run there
+    // in a run → smashes; on a Wild Run's cards → / ← move the selection, and Enter or 1-3 pick
+    inp.on('smash', () => (this.state === 'choice' ? this._moveChoice(1) : this._smash()));
+    inp.on('prev', () => { if (this.state === 'choice') this._moveChoice(-1); });
+    // picking a level (Classic runs, on the title or the game-over screen) starts a run there
     const pick = (i) => {
       this.audio.init();
       if (this.hud.isMonstersOpen() || this._settingsOpen() || this.hud.isBoardOpen() || this.hud.isRevealOpen()) return;
-      if (this.state === 'title') this.selectLevel(i);
-      else if (this.state === 'over' && this.overT > 0.45) {
+      if (this.state === 'title') {
+        this.selectLevel(i, true);
+        this._startIntro();
+      } else if (this.state === 'over' && this.overT > 0.45) {
         this.selectLevel(i, true);
         this._restart();
       }
     };
-    for (let i = 0; i < LEVELS.length; i++) inp.on(`level${i + 1}`, () => pick(i));
+    // (number keys only while the classic levels are on screen: 1-3 also pick cards, and a late press must not start a run)
+    for (let i = 0; i < LEVELS.length; i++) inp.on(`level${i + 1}`, () => (this.state === 'choice' ? this._choose(i) : this.hud.classicOpen(this.state) && pick(i)));
     this.hud.buildLevels(LEVELS, pick);
     this.hud.onBoardTab = () => this._onBoard();
     inp.on('view', () => this.toggleView());
@@ -1067,7 +1274,7 @@ export class Game {
       else this.togglePause();
     });
     inp.on('mute', () => this.toggleMute());
-    inp.on('start', () => this._onJump());
+    inp.on('start', () => (this.state === 'choice' ? this._choose(this.choice.sel) : this._onJump()));
     inp.on('quality', () => this._cycleQuality());
     inp.on('monsters', () => this.toggleMonsters());
     this.hud.buildMonsters(MONSTERS, (id) => this.selectMonster(id), (id) => this.selectMonster(id, true));
@@ -1113,7 +1320,7 @@ export class Game {
     click('btn-settings', () => this.toggleSettings());
     click('btn-settings-pause', () => this.toggleSettings(true));
     click('btn-settings-close', () => this.toggleSettings(false));
-    click('btn-tutorial', () => { store.set('dragon.tutorial', 'again'); this.hud.toast('Bootcamp starts on your next Desert run', 2200); });
+    click('btn-tutorial', () => this._playBootcamp());
     document.getElementById('settings').addEventListener('click', (e) => { if (e.target.id === 'settings') this.toggleSettings(false); });
     this._bindSettings();
     click('btn-board', () => this.toggleBoard());
@@ -1136,7 +1343,7 @@ export class Game {
   toggleSettings(force) {
     const el = document.getElementById('settings');
     const on = force ?? el.classList.contains('hidden');
-    if (on && (this.state === 'running' || this.state === 'intro')) this.togglePause(true);
+    if (on && (this.state === 'running' || this.state === 'intro' || this.state === 'choice')) this.togglePause(true);
     if (on) this._fillSettings();
     el.classList.toggle('hidden', !on);
     this.audio.ui?.(on ? 'open' : 'close');
@@ -1150,6 +1357,18 @@ export class Game {
     document.getElementById('set-sfx').value = Math.round(v.sfx * 100);
     document.getElementById('set-motion').checked = this.reducedMotion;
     document.getElementById('set-quality').value = this.settings.quality;
+    document.getElementById('btn-tutorial').hidden = this._inRun(); // (it starts a run of its own)
+  }
+
+  /** Bootcamp, from the settings: a guided stretch, then a classic Desert run. */
+  _playBootcamp() {
+    if (this.state !== 'title' && this.state !== 'over') return;
+    this.audio.init();
+    this.toggleSettings(false);
+    store.set('dragon.tutorial', 'again');
+    this.selectLevel(0, true);
+    if (this.state === 'title') this._startIntro();
+    else { this.overT = 1; this._restart(); }
   }
 
   _bindSettings() {
@@ -1208,7 +1427,7 @@ export class Game {
     if (this.state === 'running' || this.state === 'intro') {
       this._act('jump');
       if (this.grounded) this._doJump();
-      else if (this.monster.trait === 'flap' && this.airJumps > 0 && this.y > 0.6 && this.state === 'running') this._flap();
+      else if (this.has('flap') && this.airJumps > 0 && this.y > 0.6 && this.state === 'running') this._flap();
       else this.jumpBuf = CFG.jumpBuffer; // pressed a moment early: jump on landing
     }
   }
@@ -1266,14 +1485,14 @@ export class Game {
     this.sandT = SAND.scatter;
     this.ghostT = SAND.ghost;
     this.dragon.group.visible = false;
-    this._setChain(0);
+    this._setChain(this.has('iron') ? Math.floor(this.chain / 2) : 0);
     this._sandBurst(1);
     this.audio.breath(0.6, 'dust');
     this.audio.land();
     this.rig.shake(0.35);
     this._haptic(35);
     this._popup('SANDFORM!', 1.5, 3.8, 'close');
-    this.hud.toast('Sandform! The next hit in this stage is real', 1800);
+    this.hud.toast(this.wild ? 'Sandform! The next hit in this world costs a heart' : 'Sandform! The next hit in this stage is real', 1800);
   }
 
   /** The sand cloud swirls, then the Golem re-forms and flickers while obstacles still pass through it. */
@@ -1334,7 +1553,7 @@ export class Game {
     this.rig.shake(0.35);
     this._resetRun();
     this.pace = 0;
-    this.pendingBanner = { t: 0.4, sub: `LEVEL ${this.level.id} · STAGE 1`, title: this.stages.current.title, kind: '' };
+    this.pendingBanner = { t: 0.4, ...this._firstBanner(), kind: '' };
     if (wantsBootcamp(this, store)) this._beginBootcamp();
     else this._monsterTip();
     this.missions.startRun();
@@ -1355,21 +1574,45 @@ export class Game {
     }, () => this.hud.hideReveal());
   }
 
-  /** Game over v2: where the score came from, and the next monster to earn. */
+  /**
+   * The best reason to go again: whichever is closest of a colleague just ahead, the next monster, a mission, the
+   * next Kaiju Level, a look to buy and a trophy. { text, k: how close it is, 0..1 }
+   */
+  _overWhy() {
+    const n = (v) => Math.floor(v).toLocaleString('en-US');
+    const list = [];
+    const b = this.board, f = this.level.field, st = this.progress.stats;
+    if (b.status === 'ready') {
+      const s = Math.floor(this.score), mine = Math.max(s, b.myBest(f));
+      const rv = b.rival(f, mine);
+      if (rv) list.push({ k: mine / rv.best, text: `${b.name(rv.id)} is ${n(rv.best - mine)} points ahead of ${s >= mine ? 'you' : 'your best'}${f === 'wk' ? ' this week' : ''}` });
+    }
+    for (const m of MONSTERS) {
+      if (this.progress.isUnlocked(m)) continue;
+      const p = this.progress.progressOf(m);
+      list.push({ k: p.value / p.need, text: `${m.goal.text} and ${m.name} is yours: ${n(p.value)} of ${n(p.need)}` });
+    }
+    for (const m of this.missions.list()) if (!m.done && !m.isNew && m.need > 1 && m.n > 0) list.push({ k: m.n / m.need, text: `Mission: ${m.text}. You got ${n(m.n)}` });
+    const lv = kaijuLevel(st.xp || 0), pw = POWERS.find((p) => p.level === lv.level + 1);
+    list.push({ k: lv.into / lv.need, text: `${n(lv.need - lv.into)} XP to Kaiju Level ${lv.level + 1}: ${LEVEL_CRYSTALS} crystals${pw ? ` and a new power, ${pw.name}` : ''}` });
+    const looks = MONSTERS.filter((m) => this.progress.isUnlocked(m)).flatMap((m) => m.skins.filter((k) => k.price && !this.progress.owns(k)).map((k) => [m, k])).sort((x, y) => x[1].price - y[1].price);
+    if (looks.length) {
+      const [m, k] = looks[0], have = this.progress.balance;
+      if (have < k.price) list.push({ k: have / k.price, text: `${n(k.price - have)} crystals to go for ${k.name}, a look for the ${m.name}` });
+    }
+    const near = closestTrophy(this.progress);
+    if (near) {
+      const p = trophyProgress(this.progress, near);
+      list.push({ k: p.value / p.need, text: `Trophy ${near.name}: ${near.desc.toLowerCase()} (${n(p.value)} of ${n(p.need)})` });
+    }
+    return list.sort((x, y) => y.k - x.k)[0];
+  }
+
+  /** Game over: the reason to go again, the way the run went, where the score came from, and what it earned. */
   _overExtra() {
     const t = this.tally;
     const rows = [['Distance', t.distance], ['Smashes', t.smash], ['Close calls', t.close], ['Crystals', t.crystal], ['Burned', t.burn], ['Bosses', t.boss]];
-    let next = null;
-    for (const m of MONSTERS) {
-      if (!m.goal || this.progress.isUnlocked(m)) continue;
-      const p = this.progress.progressOf(m);
-      next = { name: m.name, text: m.goal.text, value: p.value, need: p.need };
-      break;
-    }
-    const near = closestTrophy(this.progress);
-    const tp = near && trophyProgress(this.progress, near);
-    return { rows, next, instant: this.reducedMotion || !!this.sim, trophies: (this.newTrophies || []).map((a) => a.name),
-      near: near && !next ? { name: near.name, text: near.desc, value: tp.value, need: tp.need } : null,
+    return { rows, why: this._overWhy(), wild: this.wild, instant: this.reducedMotion || !!this.sim, trophies: (this.newTrophies || []).map((a) => a.name),
       xp: this.xpRun, missions: this.missions.list(), canSwap: this.missions.canSwap() };
   }
 
@@ -1389,8 +1632,9 @@ export class Game {
   }
 
   /**
-   * The run is over: Kaiju XP for its distance (1 per 20 distance points) and for the missions finished in it
-   * (new ones take their places). The monster played earns the same XP as mastery. Looks this unlocks are listed.
+   * The run is over: Kaiju XP for its distance (1 per 10 distance points), its bosses and worlds, and the missions
+   * finished in it (new ones take their places). The monster played earns the same XP as mastery. The looks and the
+   * powers this unlocks are listed, and the crystals each new level gives (Progress.balance).
    */
   _payXP(score) {
     this._event('score', score);
@@ -1398,12 +1642,13 @@ export class Game {
     const st = this.progress.stats;
     const from = st.xp || 0;
     const earnable = MONSTERS.flatMap((m) => m.skins.filter((k) => k.earn && !this.progress.owns(k)).map((k) => [m, k]));
-    const runXP = Math.floor(this.dist / 20);
+    const runXP = this.wild ? this.wild.xp(this.dist, this.bossesDowned) : Math.floor(this.dist / WILD.xpDist) + WILD.xpBoss * this.bossesDowned;
     this.progress.add('xp', runXP);
     this.progress.add(`m_${this.monster.id}`, runXP);
     const paid = this.missions.payout(this.progress);
     const looks = earnable.filter(([, k]) => this.progress.owns(k)).map(([m, k]) => ({ name: k.name, monster: m.name }));
-    this.xpRun = { from, to: st.xp, run: runXP, paid, looks };
+    const l0 = kaijuLevel(from).level, l1 = kaijuLevel(st.xp).level;
+    this.xpRun = { from, to: st.xp, run: runXP, paid, looks, crystals: LEVEL_CRYSTALS * (l1 - l0), powers: POWERS.filter((p) => p.level > l0 && p.level <= l1) };
     if (looks.length) this.audio.music?.stinger('unlock');
   }
 
@@ -1436,12 +1681,25 @@ export class Game {
 
   /** An action the player took (Bootcamp checks it against the prompt that is waiting). */
   _act(kind) {
-    if (this.bootcamp) this.bootcamp.acts[kind] = this.time;
+    const bc = this.bootcamp || this.lesson;
+    if (bc) bc.acts[kind] = this.time;
   }
 
-  /** Bootcamp, every frame: prompt the next taught obstacle as it gets close, and finish when the script is done. */
+  /**
+   * Bootcamp (and a newcomer's first run), every frame: prompt the next taught obstacle as it gets close. Bootcamp
+   * finishes when its script is done; the first run's last prompt is to fire at the first boss.
+   */
   _coach(realDt) {
-    const bc = this.bootcamp;
+    if (this.remind && this.graceT <= 0 && this.state === 'running') {
+      for (const q of this.obstacles.active) {
+        if (q.dead || q.prompt || q.passed || q.x < 10 + 0.6 * this.speed || this.obstacles.respond(q) !== this.remind) continue;
+        q.prompt = this.remind;
+        this.remind = '';
+        this.lesson ||= { wait: null, acts: {}, boss: true };
+        break;
+      }
+    }
+    const bc = this.bootcamp || this.lesson;
     if (!bc || this.state !== 'running') return;
     if (this.input.duck) bc.acts.duck = this.time;
     const touch = this.coarseMQ.matches;
@@ -1449,10 +1707,15 @@ export class Game {
     for (const q of this.obstacles.active) if (q.prompt && !q.coached && !q.dead && !q.passed && (!o || q.x < o.x)) o = q;
     if (o && o.x - o.width / 2 - 2.6 < 6 + 0.35 * this.speed) {
       o.coached = true;
-      if (o.script.charge) this.charge = 1;
+      if (o.script?.charge) this.charge = 1;
       const p = PROMPTS[o.prompt];
       this.hud.coach(touch ? p.touch : p.key, p.sub);
       bc.wait = { o, t: 0, from: this.time, need: ANSWERS[o.prompt] };
+    }
+    if (this.lesson && !bc.boss && !bc.wait && this.boss.state === 'fight' && this.charge >= 1) {
+      bc.boss = true;
+      this.hud.coach(touch ? PROMPTS.boss.touch : PROMPTS.boss.key, PROMPTS.boss.sub);
+      bc.wait = { o: {}, t: 0, from: this.time, need: ANSWERS.breath };
     }
     const w = bc.wait;
     if (w) {
@@ -1460,6 +1723,10 @@ export class Game {
       const answered = w.need.some((k) => (bc.acts[k] ?? -1) >= w.from);
       w.slow = w.need.length > 0 && !answered && w.t < COACH_WAIT && !w.o.dead;
       if (!w.slow && (w.o.dead || w.o.passed || w.t > COACH_WAIT + 1.2)) { bc.wait = null; this.hud.coach(''); }
+    }
+    if (!this.bootcamp) {
+      if (bc.boss && !bc.wait && !o) this.lesson = null;
+      return;
     }
     if (!this.obstacles.script.length && !this.obstacles.active.some((q) => q.script && !q.dead && !q.passed) && !bc.wait) {
       if (bc.endT < 0) bc.endT = this.time;
@@ -1525,7 +1792,7 @@ export class Game {
     this.teeth.clear();
     for (const k in this.attacks) this.attacks[k].clear();
     this._resetRun();
-    this.pace = CFG.startSpeed * this.level.pace;
+    this.pace = this._startPace();
     this.y = 0;
     this.vy = 0;
     this.grounded = true;
@@ -1533,11 +1800,13 @@ export class Game {
     this.state = 'running';
     this.hud.setScore(0, 0);
     this._roar(0.9, 1.15);
-    this.hud.banner(`LEVEL ${this.level.id} · STAGE 1`, this.stages.current.title);
     if (wantsBootcamp(this, store)) this._beginBootcamp();
     else this._monsterTip();
     this.missions.startRun();
     this._modeStart();
+    if (this.lesson || this.bootcamp) return; // (Bootcamp brings its own)
+    const b = this._firstBanner();
+    this.hud.banner(b.sub, b.title);
   }
 
   /** From the game-over screen back to the level picker. */
@@ -1557,7 +1826,7 @@ export class Game {
     this.timeScale = 1;
     this.lastRun = null;
     this.state = 'title';
-    if (this.daily || this.modeRun) this.selectLevel(this.levelIndex, true);
+    this.setMode('wild'); // the title always offers the Wild Run (this also leaves the daily, with its featured monster)
     this.hud.setMenu(true);
     this.hud.show('title', true);
     this._renderDaily();
@@ -1575,6 +1844,7 @@ export class Game {
     this.rig.shake(1.0);
     this.audio.hit(this.monster.voice ?? 1, this.monster.sound?.roar);
     this._dustBurst(1.4, 40, 3);
+    if (this.lesson) { this.lesson = null; this.hud.coach(''); }
     this._recordRun();
   }
 
@@ -1587,7 +1857,7 @@ export class Game {
       this.hi = s;
       if (this.daily) {
         if (!this.sim) store.set('dragon.daily', `${this.daily.day}:${s}`);
-      } else if (this.modeRun) {
+      } else if (this.modeRun) { // (a Wild Run's best is of all time; the week's lives on the board)
         if (!this.sim) store.set(`dragon.hi.${this.modeRun.id}`, String(s));
       } else {
         this.localBests[this.levelIndex] = Math.max(this.localBests[this.levelIndex], s);
@@ -1601,13 +1871,16 @@ export class Game {
     }
     const run = (this.lastRun = { score: s, posted: false, seed: this.seed });
     this.progress.add('runs');
+    if (this.wild) this.progress.add('wildRuns');
+    this.progress.add('playS', Math.round(this.runT));
+    this.progress.playedOn(this.runDay);
     this.progress.max('bestScore', s);
     if (!this.daily && !this.modeRun) this.progress.max(`bestL${this.level.id}`, s);
     this._payXP(s);
     const unlocked = this.progress.check(MONSTERS);
     const f = this.feats;
     this.newTrophies = checkTrophies(this.progress, {
-      score: s, level: this.level.id, loops: this.stages.cycle, bestMult: this.bestMult, perfects: this.perfects,
+      score: s, level: this.wild ? 0 : this.level.id, worlds: this.wild ? this.wild.depth + 1 : 0, hits: this.wild?.hits ?? 0, powers: this.wild?.powers.length ?? 0, loops: this.stages.cycle, bestMult: this.bestMult, perfects: this.perfects,
       returns: f.returns, reflectKill: f.reflectKill, parries: f.parries, dreadnoughts: f.dreadnoughts, stormwings: f.stormwings, ironhorns: f.ironhorns, serpents: f.serpents, tidewardens: f.tidewardens, lanternmaws: f.lanternmaws, closeCalls: f.closeCalls,
       loopNoBreath: this.stages.cycle >= 1 && f.breathsLoop1 === 0,
     }).filter((a) => !a.reward); // a monster's own trophy is announced by its reveal
@@ -1622,7 +1895,7 @@ export class Game {
       this.pendingReveal = this.sim ? null : m; // shown over the game-over screen
     }
     if (this.board.enabled && !this.sim) {
-      this.board.submit(this.level.field, s, { view: this.rig.mode, stage: this.stages.number, day: this.daily?.day }).then((ok) => {
+      this.board.submit(this.wild ? ['wk', 'wild'] : this.level.field, s, { view: this.rig.mode, stage: this.stages.number, day: this.daily?.day ?? this.runDay }).then((ok) => {
         run.posted = ok;
         if (this.board.saveError === 'readonly') this.hud.toast("Score not saved: you have view-only access. Ask the game's owner for Contributor access.", 4500);
         else if (this.board.saveError === 'network') this.hud.toast("Couldn't save your score. Check your connection.", 3500);
@@ -1633,13 +1906,14 @@ export class Game {
 
   togglePause(force) {
     const want = force ?? this.state !== 'paused';
-    if (want && this.state === 'running') {
+    if (want && (this.state === 'running' || this.state === 'choice')) {
+      this.pausedFrom = this.state;
       this.state = 'paused';
       this.hud.setPaused(true);
       this.audio.setRotor(0);
       this.audio.setPaused(true);
     } else if (!want && this.state === 'paused') {
-      this.state = 'running';
+      this.state = this.pausedFrom || 'running';
       this.hud.setPaused(false);
       this.audio.setPaused(false);
       this.last = performance.now();
@@ -1649,7 +1923,7 @@ export class Game {
   toggleBoard(force) {
     if (!this.board.enabled) return;
     const want = force ?? !this.hud.isBoardOpen();
-    if (want && this.state === 'running') this.togglePause(true);
+    if (want && (this.state === 'running' || this.state === 'choice')) this.togglePause(true);
     if (want !== this.hud.isBoardOpen()) this.audio.ui(want ? 'open' : 'close');
     this.hud.showBoard(want);
     if (want) this._onBoard();
@@ -1760,7 +2034,7 @@ export class Game {
   _applyModels() {
     const want = this.wantModels || 'std';
     if ((this.modelDetail || 'std') === want || !this.dragons) return;
-    if (this.state === 'running' || this.state === 'intro' || this.state === 'dying' || this.state === 'paused') return;
+    if (this._inRun()) return;
     this.modelDetail = want;
     for (const id of Object.keys(this.dragons)) {
       const old = this.dragons[id];
@@ -1799,7 +2073,10 @@ export class Game {
       this.hud.renderMonsters(this.progress, this.monster.id, b.isOwner);
       this.hud.renderTrophies(this.progress, (t) => trophyProgress(this.progress, t));
       this._refreshShop();
-      if (this.state === 'title') this._renderMissions();
+      if (this.state === 'title') {
+        this._renderMissions();
+        if (this.modeRun?.wild) this.setMode('wild'); // (where the next run starts depends on the runs so far)
+      }
     }
     // your best on each level is the higher of this browser's and the board's (and counts for the per-level best stats)
     const bests = LEVELS.map((lv, i) => Math.max(this.localBests[i], b.myBest(lv.field)));
@@ -1811,6 +2088,7 @@ export class Game {
       this.hud.renderMonsters(this.progress, this.monster.id, b.isOwner);
     }
     this._renderDaily();
+    this.hud.setNewcomer(this.state !== 'over' && this.state !== 'dying' && isNewcomer(this, store));
     if (this.daily || this.modeRun) {
       const db = this.daily ? this._dailyBest() : this._modeBest(this.modeRun);
       if (db > this.hi && this.state !== 'running') { this.hi = db; this.hud.setHi(db); }
@@ -1818,7 +2096,7 @@ export class Game {
       this.hi = bests[this.levelIndex];
       this.hud.setHi(this.hi);
     }
-    this.hud.setLevel(this.levelIndex, bests);
+    this.hud.setLevel(this.daily || this.modeRun ? -1 : this.levelIndex, bests, this._modeBest(MODES.wild));
     this.hud.renderBoards(b, this.level, this.state === 'over' || this.state === 'dying' ? this.lastRun : null);
   }
 
@@ -1858,7 +2136,7 @@ export class Game {
     this._act('breath');
     if (this.state !== 'running' || this.breathT > 0) return;
     // the Kaiju's CRYSTAL BURST: duck + breath with the meter half full (a full meter always fires the beam)
-    if (this.monster.trait === 'burst' && this.input.duck && this.charge >= 0.5 && this.charge < 1) { this._crystalBurst(); return; }
+    if (this.has('burst') && this.input.duck && this.charge >= 0.5 && this.charge < 1) { this._crystalBurst(); return; }
     this.breathKills = 0;
     if (this.charge < 1) {
       // tell the player why nothing happened instead of silently ignoring the key
@@ -1868,7 +2146,7 @@ export class Game {
       return;
     }
     this.charge = 0;
-    this.breathDur = BREATH_TIME[this.monster.trait] || CFG.breathTime;
+    this.breathDur = (this.has('scale') ? BREATH_TIME.scale : CFG.breathTime) * (this.has('deep') ? POW.deep : 1);
     if (this.stages.cycle === 0) this.feats.breathsLoop1++;
     this._event('breath');
     this.breathT = this.breathDur;
@@ -1937,7 +2215,7 @@ export class Game {
       return;
     }
     // SKULL BASH (Ramhead): rocks and steel barriers break too
-    const value = o.smash || (this.monster.trait === 'bash' && BASH.breaks[o.type]) || 0;
+    const value = o.smash || (this.has('bash') && BASH.breaks[o.type]) || 0;
     if (!value) {
       if (o.clanged || SILENT[o.type]) return;
       o.clanged = true;
@@ -2102,8 +2380,8 @@ export class Game {
 
   /** The rage meter fills; when full it waits for the player (R / G, or the rage button on touch). */
   _addRage(v) {
-    if (this.rageT > 0 || this.rageReady) return;
-    this.rage = Math.min(1, this.rage + v);
+    if (this.rageT > 0 || this.rageReady || this.has('glass')) return;
+    this.rage = Math.min(1, this.rage + (this.has('fuse') ? POW.fuse * v : v));
     if (this.rage >= 1 && this.state === 'running') {
       this.rageReady = true;
       this.audio.charged();
@@ -2121,7 +2399,7 @@ export class Game {
   _startRage() {
     this.progress.add('rages');
     this._event('rage');
-    this.rageT = CFG.rageTime;
+    this.rageT = this.rageTime;
     this.hud.banner('', 'KAIJU RAGE!', 'rage');
     this._roar(1.5, 0.75);
     this.rig.shake(0.7);
@@ -2152,7 +2430,7 @@ export class Game {
       this.audio.chainBreak();
       this.hud.comboBroken();
     }
-    this._setChain(0);
+    this._setChain(this.has('iron') ? Math.floor(this.chain / 2) : 0);
   }
 
   _passObstacle(o, clearance) {
@@ -2167,7 +2445,9 @@ export class Game {
     if (this.obstacles.respond(o) === 'duck' && !o.lateDuck) clearance = Infinity;
     if (clearance < CFG.closeCall) {
       c++;
-      const pts = this._pts(CFG.closePoints);
+      const dare = this.has('dare');
+      const pts = this._pts(CFG.closePoints * (dare ? POW.dare : 1));
+      if (dare) this.charge = Math.max(this.charge, Math.min(0.999, this.charge + POW.dareCharge));
       this.score += pts;
       this.tally.close += pts;
       this._addRage(CFG.rageCrystals / (15 * this.level.rageCrystals));
@@ -2492,6 +2772,7 @@ export class Game {
         );
       }
     }
+    if (!points) return; // broken by a hit: nothing earned
     const pts = this._pts(points);
     this.score += pts;
     this.tally.burn += pts;
@@ -2501,16 +2782,16 @@ export class Game {
   // ------------------------------------------------------------------ stages and the boss
   _enterStage(st, delay = 0) {
     if (this.modeRun && st.world && st.world !== this.level.id) this._switchWorld(st.world);
-    this.sandLeft = 1; // SANDFORM: one per stage
+    if (!this.wild) this.sandLeft = 1; // SANDFORM: one per stage (in a Wild Run, one per world)
     // the city stays built for the whole Night City level (siege and gunship included)
     this.city.setActive(this.level.biome === 'city');
     if (st.boss) {
       this.obstacles.spawning = false;
       this.obstacles.pendingShooter = false;
       this.bossPending = true;
-      if (this.modeRun?.breathFull) this.charge = 1; // Boss Rush: the Crystal Rush between bosses refills the breath
+      if (this.modeRun?.breathFull || this.wild) this.charge = 1; // Boss Rush: the Crystal Rush between bosses refills the breath
       const next = this._nextBoss();
-      const callout = this.modeRun?.id === 'rush' ? `BOSS ${this.bossesSeen + 1}` : `${this.level.short.toUpperCase()} · BOSS INCOMING`;
+      const callout = this.modeRun?.id === 'rush' ? `BOSS ${this.bossesSeen + 1}` : `${(this.level.world || this.level.short).toUpperCase()} · BOSS INCOMING`;
       this.hud.banner(callout, next.id === 'gunship' ? st.title : next.noun.toUpperCase(), 'warn');
       this.audio.alarm();
       return;
@@ -2519,6 +2800,7 @@ export class Game {
     const loop = this.stages.cycle;
     this._event('stage', this.stages.number);
     this._event('loop', loop + 1);
+    if (this.wild) return; // (its banners name the worlds and the powers)
     const banner = { t: delay, sub: loop && this.stages.index === 0 ? `LOOP ${loop + 1} · STAGE ${this.stages.number}` : `STAGE ${this.stages.number}`, title: st.title, kind: '' };
     if (delay) this.pendingBanner = banner;
     else this.hud.banner(banner.sub, banner.title);
@@ -2543,7 +2825,8 @@ export class Game {
         // each gunship downed makes the next one tougher; harder levels add one more hit point
         this.boss = this._nextBoss();
         this.bossStartT = this.time;
-        this.boss.start(this.bossesDowned + (this.level.tight ? 1 : 0), this._bossHome(), mulberry32(hash32(this.seed, 1000 + this.bossesSeen)), { move: this.level.bossMove });
+        this.bossHurt = false;
+        this.boss.start((this.wild ? this.wild.cycle : this.bossesDowned) + (this.level.tight ? 1 : 0), this._bossHome(), mulberry32(hash32(this.seed, 1000 + this.bossesSeen)), { move: this.level.bossMove, hp: this.wild?.bossHp });
         this.bossesSeen++;
         if (this.boss.id === 'dreadnought') this._tip('dreadnought', this.coarseMQ.matches
           ? 'The Dreadnought! Jump its shockwaves, duck its laser, and tap the claw as it rams you to PARRY.'
@@ -2573,6 +2856,7 @@ export class Game {
   _bossHit(source, n = 1) {
     const boss = this.boss;
     if (source === 'breath') this.bossHitThisBreath = true;
+    if (this.has('slayer')) n += POW.slayer; // (one more, not double: the Hydra's breath already hits twice as hard)
     const dead = boss.hit(n);
     this._blast(boss.x - 1, boss.y, 0.8);
     if (!dead && boss.phaseUp) {
@@ -2598,6 +2882,7 @@ export class Game {
     if (boss.id === 'tidewarden') this.feats.tidewardens++;
     if (boss.id === 'lanternmaw') this.feats.lanternmaws++;
     this._event('boss', 1, boss.id);
+    if (this.wild && !this.bossHurt) this._event('cleanBoss');
     let pts = this._pts(CFG.bossPoints);
     if (this.modeRun?.timeBonus) {
       const bonus = this._pts(timeBonus(this.time - (this.bossStartT ?? this.time)));
@@ -2610,7 +2895,7 @@ export class Game {
     this.hud.setBoss('', 0, boss.maxHp);
     this.hud.banner('STAGE CLEAR', `${boss.noun.toUpperCase()} DOWN`, 'clear');
     this.audio.music?.stinger('clear');
-    this.nextBossScore = Math.ceil((this.score + CFG.bossEvery) / 100) * 100;
+    if (!this.wild) this.nextBossScore = Math.ceil((this.score + CFG.bossEvery) / 100) * 100;
     if (!this.modeRun) this.toastAfter = { t: 2.6, text: `Next boss at ${this.nextBossScore.toLocaleString('en-US')} points` };
     this.slowT = 1.1;
     this.flash = 0.35;
@@ -2644,6 +2929,15 @@ export class Game {
 
   _afterBoss() {
     this.hud.setBoss('', -1, 0);
+    if (this.wild) {
+      const back = this.wild.bossDown();
+      if (back) {
+        this._showWild();
+        this._popup(back > 1 ? 'HEARTS BACK!' : 'HEART BACK!', 1.5, 3.8, 'close');
+      }
+      this.choiceDue = 0.001;
+      return;
+    } // the way on is the player's choice
     const st = this.stages.afterBoss(this.dist);
     const o = this.obstacles;
     o.cycle = this.stages.cycle;
@@ -2668,7 +2962,7 @@ export class Game {
     if (st.current.boss) return Infinity;
     const rate = Math.max(1, this.speed * CFG.scoreRate);
     let s = Infinity;
-    if (this.bossesSeen === 0 && st.list[st.index + 1]?.boss) s = (st.current.length[st.cycle ? 1 : 0] - (this.dist - st.start)) / rate;
+    if ((this.bossesSeen === 0 || this.wild) && st.list[st.index + 1]?.boss) s = (st.current.length[st.cycle ? 1 : 0] - (this.dist - st.start)) / rate;
     if (Number.isFinite(this.nextBossScore)) s = Math.min(s, (this.nextBossScore - this.score) / (rate * Math.max(1, this.mult) * this.scoreK));
     return s;
   }
@@ -2697,8 +2991,8 @@ export class Game {
       }
     }
     if (perf) perf.update(performance.now() - u0);
-    // Idle screens don't need the full frame rate: paused draws once, menus about 30 times a second.
-    if (this.state === 'paused') {
+    // Idle screens don't need the full frame rate: paused (or choosing a card) draws once, menus about 30 times a second.
+    if (this.state === 'paused' || this.state === 'choice') {
       if (this._pausedDrawn) return;
       this._pausedDrawn = true;
     } else this._pausedDrawn = false;
@@ -2714,11 +3008,16 @@ export class Game {
     const st = this.state;
     let dt = realDt;
 
+    if (st === 'choice') { // a Wild Run's cards are up: the world waits
+      this.choice.t += realDt;
+      this._scoreMusic(realDt);
+      return;
+    }
     if (st === 'intro') {
       this.introT += realDt;
       const k = this.introT / 1.7;
       this.rig.intro = 1 - smooth(0, 1, k);
-      this.pace = CFG.startSpeed * this.level.pace * smooth(0.55, 1, k);
+      this.pace = this._startPace() * smooth(0.55, 1, k);
       if (k >= 1) { this.state = 'running'; this.rig.intro = 0; }
     } else if (st === 'title') {
       this.rig.intro = Math.min(1, this.rig.intro + realDt);
@@ -2753,7 +3052,11 @@ export class Game {
       this.slowT -= realDt;
       dt = realDt * 0.35; // slow motion as the gunship goes down
     }
-    if (this.bootcamp?.wait?.slow && this.state === 'running') dt = realDt * COACH_SLOW; // Bootcamp: time slows for the lesson
+    if (this.rampT > 0 && this.state === 'running') {
+      this.rampT -= realDt;
+      dt *= 1 - 0.75 * Math.max(0, this.rampT / 0.6); // after a choice the world eases back into motion
+    }
+    if ((this.bootcamp || this.lesson)?.wait?.slow && this.state === 'running') dt = realDt * COACH_SLOW; // time slows for the lesson
     if (this.hitStopT > 0) {
       this.hitStopT -= realDt;
       if (this.state === 'running') dt *= 0.08; // freeze-frame on a smash
@@ -2764,13 +3067,13 @@ export class Game {
     // 3D difficulty follows the camera blend, so switching views mid-run eases in rather than jolting
     const hard = this.rig.blend;
     // the speed cap keeps rising with every completed stage loop, so long runs never plateau
-    const cap = CFG.maxSpeed * this.level.pace * (1 + CFG.loopSpeed * Math.min(this.stages.cycle, 4));
+    const cap = this.wild ? this.wild.cap : CFG.maxSpeed * this.level.pace * (1 + CFG.loopSpeed * Math.min(this.stages.cycle, 4));
     if (running) this.pace = Math.min(cap, this.pace + CFG.accel * (1 + (CFG.accel3d - 1) * hard) * dt);
 
     // Kaiju Rage
     if (this.rageT > 0 && running) {
       this.rageT -= dt;
-      this.rage = Math.max(0, this.rageT / CFG.rageTime);
+      this.rage = Math.max(0, this.rageT / this.rageTime);
       if (this.rageT <= 0) {
         this.rageT = 0;
         this.rage = 0;
@@ -2779,15 +3082,21 @@ export class Game {
     }
     this.graceT = Math.max(0, this.graceT - dt);
     if (this.ghostT > 0) this._updateSand(dt);
+    if (this.hurtT > 0) {
+      this.hurtT = Math.max(0, this.hurtT - dt);
+      this.dragon.group.visible = this.hurtT <= 0 || this.state !== 'running' || this.reducedMotion || Math.floor(this.hurtT * 12) % 2 === 0; // flickers while it can't be hurt
+    }
     this.rageK += ((this.rageT > 0 ? 1 : 0) - this.rageK) * (1 - Math.exp(-realDt * 5));
-    this.speed = this.pace * (1 + (CFG.pace3d - 1) * hard) * (1 + CFG.rageSpeed * this.rageK);
+    this.speed = this.pace * this.turboK * (1 + (CFG.pace3d - 1) * hard) * (1 + CFG.rageSpeed * this.rageK);
 
     if (running) {
       const step = this.speed * dt * CFG.scoreRate;
       const before = Math.floor(this.dist / 100);
       this.dist += step;
-      this.score += step * this.mult * this.scoreK;
-      this.tally.distance += step * this.mult * this.scoreK; // slimmer builds (and gliding) are easier, so they score a little less
+      this.runT += realDt;
+      const pts = step * this.mult * this.scoreK * this.runK;
+      this.score += pts;
+      this.tally.distance += pts; // slimmer builds (and gliding) are easier, so they score a little less
       if (Math.floor(this.dist / 100) > before) {
         this.audio.milestone();
         this.hud.milestone();
@@ -2800,7 +3109,7 @@ export class Game {
       if (this.charge < 1) {
         // charges by base pace, so the breath refills just as quickly in either view (faster against the boss)
         // harder levels charge slower, and give less of a boost against the gunship
-        const boost = this.level.breath * (this.boss.active ? this.level.bossCharge : 1);
+        const boost = this.level.breath * (this.boss.active ? this.level.bossCharge : 1) * (this.has('glass') ? POW.glass : 1);
         this.charge = Math.min(1, this.charge + (this.pace * dt * CFG.scoreRate * boost) / CFG.breathFill);
         if (this.charge >= 1) {
           this.audio.charged();
@@ -2817,12 +3126,21 @@ export class Game {
       if (next) {
         this.obstacles.cycle = Math.max(this.obstacles.cycle, this.stages.cycle); // every loop is tighter and busier
         this._enterStage(next);
+        if (this.wild?.choices === 0 && !next.boss) this.choiceDue = 0.001; // the first power
       }
-      this.obstacles.director.crescendo = this._secsToBoss() < CRESCENDO; // the run into a gunship is a peak
+      const toBoss = this._secsToBoss();
+      if (this.wild) {
+        // a Wild Run's boss comes on time: spawning stops early enough for the last obstacle to pass just before it
+        const run = SPAWN_X / Math.max(1, this.speed);
+        this.obstacles.holdSpawns = toBoss < run;
+        this.obstacles.director.crescendo = toBoss < run + 0.7 * CRESCENDO;
+      } else this.obstacles.director.crescendo = toBoss < CRESCENDO; // the run into a gunship is a peak
       this.obstacles.update(dt, this.speed, this.dist, hard);
       this._updateReflected();
-      this._checkTips();
-      this._viewHint(dt);
+      if (!this.lesson) { // (a newcomer's prompts already say it)
+        this._checkTips();
+        this._viewHint(dt);
+      }
     } else if (this.state === 'dying') {
       this.obstacles.update(dt, this.speed, this.dist, hard);
     }
@@ -2842,7 +3160,7 @@ export class Game {
       // gliding monsters (the Moth Queen) fall slowly while jump is held on the way down
       this.gliding = !!this.monster.glide && playing && !this.grounded && this.vy < 0 && this.input.jump && !this.input.duck;
       if (!this.grounded) {
-        const diving = this.monster.trait === 'dive' && this.input.duck && playing;
+        const diving = this.has('dive') && this.input.duck && playing;
         if (diving) this.diveT = DIVE_WINDOW; else if (this.diveT > 0) this.diveT -= dt;
         let g = CFG.gravity * (this.input.duck ? (diving ? DIVE_FALL : CFG.fastFall) : 1);
         if (this.gliding) g *= CFG.glideGravity;
@@ -2923,7 +3241,7 @@ export class Game {
       this.sideBeams.forEach((b, i) => b.set(this._sideMouths[i], i < nSide ? len * 0.85 : 0, 0.4 + 0.1 * Math.sin(this.time * 33 + i),
         i < nSide ? breathAmt : 0, this.time, aim + (i ? 0.05 : -0.05)));
       // the Moth Queen's SCALE STORM: the beam sweeps up the crystals it touches
-      if (this.monster.trait === 'scale' && breathAmt > 0.2) this.crystals.collect(mouth.x - 1, mouth.x + len, this._scalePick ||= (c) => { this._pickCrystal(c); this._event('scale'); });
+      if (this.has('scale') && breathAmt > 0.2) this.crystals.collect(mouth.x - 1, mouth.x + len, this._scalePick ||= (c) => { this._pickCrystal(c); this._event('scale'); });
       let burned = 0;
       for (const o of this.obstacles.active) {
         if (!o.dead && o.x - o.width / 2 < mouth.x + len && o.x > mouth.x - 2) {
@@ -2937,7 +3255,7 @@ export class Game {
           this._explode(o, CFG.killPoints, fx);
           burned++;
           // CRYSTAL FIELD (Geode): two bonus crystals where it stood
-          if (this.monster.trait === 'field') for (const dx of FIELD.drop) this.crystals.add(o.x + dx, 1.0, 0, true);
+          if (this.has('field')) for (const dx of FIELD.drop) this.crystals.add(o.x + dx, 1.0, 0, true);
         }
       }
       if (burned) {
@@ -2947,7 +3265,7 @@ export class Game {
         this.breathKills += burned;
         if (before < 3 && this.breathKills >= 3) this._popup(`MULTI-BURN ×${this.breathKills}`, mouth.x + 6, mouth.y + 2.4, 'close');
         this._event('burn', burned);
-        if (this.monster.trait === 'field') this._event('field', burned * FIELD.drop.length);
+        if (this.has('field')) this._event('field', burned * FIELD.drop.length);
         this._event('burnOne', this.breathKills);
       }
       if (boss.state === 'fight' && !this.bossHitThisBreath && breathAmt > 0.5) {
@@ -3039,6 +3357,7 @@ export class Game {
     ds.glide = this.gliding;
     this.dragon.update(animDt, ds);
     if (this.dragon.wingDust) this._wingGlitter(dt, breathAmt);
+    this.powerShards.update(realDt, this.time, this.y, bodyScale / DRAGON_SCALE);
 
     // Plate glow: idles softly, charges up, flares when firing, burns during rage
     const night = this.env.nightness;
@@ -3062,7 +3381,7 @@ export class Game {
         this.smashT -= dt;
         const m = this.dragon.getMouthWorld(this._mouth);
         const sx = this.dragon.group.scale.x / DRAGON_SCALE, sy = this.dragon.group.scale.y / DRAGON_SCALE;
-        const bash = this.monster.trait === 'bash'; // SKULL BASH: a longer reach, a shorter wait after a miss
+        const bash = this.has('bash'); // SKULL BASH: a longer reach, a shorter wait after a miss
         this.obstacles.inZone(m.x - 1.4 * sx, Math.max(0, m.y - 2.6 * sy), m.x + CFG.smashReach * sx * (bash ? BASH.reach : 1), m.y + 0.9 * sy, (o) => this._smashHit(o));
         if (this.smashT <= 0) this.smashCool = this.smashHit ? CFG.smashRecover : bash ? BASH.miss : CFG.smashMiss;
       } else this.smashCool = Math.max(0, this.smashCool - dt);
@@ -3078,6 +3397,9 @@ export class Game {
           this.graceT = 0.6;
         } else if (this.ghostT > 0) {
           // SANDFORM: it passes through the sand (nothing breaks, nothing scores)
+        } else if (this.hurtT > 0) {
+          hit.dead = true; // just hit: whatever touches it breaks, for nothing
+          this._explode(hit, 0);
         } else if (hit.smash === 'parry' && (this.rageT > 0 || this.graceT > 0)) this._parry(hit); // Rage shrugs a ram off
         else if (this.rageT > 0 && hit.smash === 'reflect') {
           // in Kaiju Rage, shells and missiles that touch you are batted straight back
@@ -3088,7 +3410,8 @@ export class Game {
         } else if (this.rageT > 0 || this.graceT > 0) {
           hit.dead = true; // Kaiju Rage smashes straight through
           this._explode(hit);
-        } else if (this.monster.trait === 'sand' && this.sandLeft > 0) this._sandform();
+        } else if (this.has('sand') && this.sandLeft > 0) this._sandform();
+        else if (this.wild) this._hurt(hit);
         else this._die();
       }
       if (this.state === 'running') {
@@ -3097,9 +3420,9 @@ export class Game {
         this.obstacles.passed(rear, (o, clearance) => this._passObstacle(o, clearance));
       }
     }
-    this._crystalOpts.magnet = this.rageK;
+    this._crystalOpts.magnet = this.has('magnet') ? Math.max(this.rageK, POW.magnetPull) : this.rageK;
     this._crystalOpts.homeY = this.y;
-    this._crystalOpts.reach = this.monster.trait === 'field' ? FIELD.reach : 9;
+    this._crystalOpts.reach = this.has('field') && this.rageK > 0.1 ? FIELD.reach : this.has('magnet') ? POW.magnetReach : 9;
     this.crystals.snow.value = this.env.biome.snow;
     this.crystals.update(dt, this.speed, this.boxes, this.state === 'running' ? n : 0, this._crystalOpts);
 
@@ -3264,5 +3587,6 @@ export class Game {
     this.hud.setCharge(this.charge, ready && running);
     this.hud.setRage(this.rage, this.rageT > 0, this.rageT > 0 && this.rageT < 1.2, this.rageReady && running);
     if (running) this._updateRival(realDt);
+    if (this.choiceDue && this.state === 'running') this._tryChoice(realDt); // (last: the frame it opens on is a whole one)
   }
 }

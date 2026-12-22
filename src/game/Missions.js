@@ -9,7 +9,8 @@
 //   event: what the game reports (Game._event); scope 'run' counts within one run, 'life' across runs;
 //   kind 'sum' adds the events up, 'max' needs one value to reach need (a ×4 combo, a score);
 //   types: obstacle or boss types that count; level: 1 Desert, 2 City, 3 Volcano, 4 Thornwood, 5 Frostfall, 6 Saltwind Harbor, 7 Lantern Hollow; monster: played as that monster
-//   (offered only once it is unlocked); mode: 'rush' (Boss Rush). Ids are stored, so they never change.
+//   (offered only once it is unlocked); mode: 'rush' (Boss Rush) or 'wild' (the Wild Run). Ids are stored, so they never change.
+//   A level's mission counts in any run that is in that world, so a Wild Run can choose its way there.
 // No mission may reward dying, quitting or anything unfair.
 import { kaijuLevel } from './Progress.js';
 
@@ -42,6 +43,8 @@ export const MISSIONS = [
   life('drop1', 1, 'Open a supply drop', 'drop', 1),
   best('score2k', 1, 'Score 2,000 in one run', 'score', 2000),
   best('stage3', 1, 'Reach stage 3 in one run', 'stage', 3),
+  best('wild2', 1, 'Reach the 2nd world in a Wild Run', 'reach', 2, { mode: 'wild' }),
+  run('power3', 1, 'Take 3 powers in one Wild Run', 'power', 3, { mode: 'wild' }),
   life('smash60', 1, 'Smash 60 things', 'smash', 60),
   life('crystal250', 1, 'Collect 250 crystals', 'crystal', 250),
   run('flap8', 1, 'As the Jade Hydra: Wing Flap 8 times in one run', 'flap', 8, { monster: 'ghidorah' }),
@@ -54,18 +57,21 @@ export const MISSIONS = [
   run('pillar2', 2, 'Smash 2 basalt pillars in one run', 'smash', 2, { types: ['pillar'] }),
   run('tower2', 2, 'Smash 2 watchtowers in one run', 'smash', 2, { types: ['tower'] }),
   run('reflect2', 2, 'Bat back 2 missiles or shells in one run', 'reflect', 2),
-  best('mult4city', 2, 'Reach a ×4 combo on Night City', 'mult', 4, { level: 2 }),
+  best('mult4city', 2, 'Reach a ×4 combo in Night City', 'mult', 4, { level: 2 }),
+  best('wild3', 2, 'Reach the 3rd world in a Wild Run', 'reach', 3, { mode: 'wild' }),
+  run('power5', 2, 'Take 5 powers in one Wild Run', 'power', 5, { mode: 'wild' }),
+  run('clean1', 2, 'Down a boss in a Wild Run without losing a heart to it', 'cleanBoss', 1, { mode: 'wild' }),
   best('burnOne4', 2, 'Burn 4 things with one breath', 'burnOne', 4),
   run('perfect3', 2, 'Land 3 PERFECT smashes in one run', 'perfect', 3),
   run('sky2', 2, 'Bite 2 flyers out of the air in one run', 'sky', 2),
   run('boss1', 2, 'Down a boss', 'boss', 1),
   run('close8', 2, 'Make 8 close calls in one run', 'close', 8),
   best('score5k', 2, 'Score 5,000 in one run', 'score', 5000),
-  best('volcano4k', 2, 'Score 4,000 in one Volcano run', 'score', 4000, { level: 3 }),
-  best('frost4k', 2, 'Score 4,000 in one Frostfall run', 'score', 4000, { level: 5 }),
-  best('harbor4k', 2, 'Score 4,000 in one Saltwind Harbor run', 'score', 4000, { level: 6 }),
-  best('hollow4500', 2, 'Score 4,500 in one Lantern Hollow run', 'score', 4500, { level: 7 }),
-  best('jungle4k', 2, 'Score 4,000 in one Thornwood run', 'score', 4000, { level: 4 }),
+  best('volcano4k', 2, 'Have 4,000 points in the Volcano', 'score', 4000, { level: 3 }),
+  best('frost4k', 2, 'Have 4,000 points in Frostfall', 'score', 4000, { level: 5 }),
+  best('harbor4k', 2, 'Have 4,000 points in Saltwind Harbor', 'score', 4000, { level: 6 }),
+  best('hollow4500', 2, 'Have 4,500 points in Lantern Hollow', 'score', 4500, { level: 7 }),
+  best('jungle4k', 2, 'Have 4,000 points in Thornwood', 'score', 4000, { level: 4 }),
   run('rage1', 2, 'Unleash Kaiju Rage', 'rage', 1),
   run('crystal100', 2, 'Collect 100 crystals in one run', 'crystal', 100),
   life('burn40', 2, 'Burn 40 things with your breath', 'burn', 40),
@@ -90,7 +96,9 @@ export const MISSIONS = [
   run('lanternmaw1', 3, 'Down the Lanternmaw', 'boss', 1, { types: ['lanternmaw'] }),
   run('return1', 3, 'Smash a tank shell back into its tank', 'return', 1),
   run('parry1', 3, 'Parry the Dreadnought’s ram', 'parry', 1),
-  best('loop2', 3, 'Reach loop 2 on any level', 'loop', 2),
+  best('loop2', 3, 'Reach loop 2 on a classic level', 'loop', 2),
+  best('wild5', 3, 'Reach the 5th world in a Wild Run', 'reach', 5, { mode: 'wild' }),
+  run('clean2', 3, 'Down 2 bosses in one Wild Run without losing a heart to them', 'cleanBoss', 2, { mode: 'wild' }),
   best('score12k', 3, 'Score 12,000 in one run', 'score', 12000),
   run('perfect8', 3, 'Land 8 PERFECT smashes in one run', 'perfect', 8),
   run('close15', 3, 'Make 15 close calls in one run', 'close', 15),

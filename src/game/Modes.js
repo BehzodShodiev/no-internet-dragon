@@ -1,4 +1,6 @@
-// World Tour follows every level in order and repeats. Keep its original leaderboard field.
+// What a run can be, besides the Daily and the classic levels:
+//   WILD RUN: the main mode (Play). Hearts, powers and a route the player picks: its rules are in WildRun.js.
+//   WORLD TOUR: every level in order, then round again. Keep its original leaderboard field.
 //   BOSS RUSH: every boss back to back, each in its own world and tougher than the last, with the Crystal
 //   Rush between them to refill; the breath starts full and fast kills earn a time bonus.
 // A mode's stages carry their world (1-7). Entering a stage in another world switches the game's level
@@ -8,6 +10,11 @@ import { LEVELS, STAGE } from './Stages.js';
 const W = (st, world, extra = {}) => ({ ...st, world, ...extra });
 
 export const MODES = {
+  // the main mode: its route is made as it is run (WildRun.js), so its stages live there
+  wild: {
+    id: 'wild', name: 'WILD RUN', short: 'Wild Run', field: 'wk', bestField: 'wild', wild: true, stages: null,
+    blurb: 'Three hearts, a new power every world, and you pick the way.',
+  },
   tour: {
     id: 'tour', name: 'WORLD TOUR', short: 'Tour', field: 'tour',
     blurb: 'All seven worlds in one run, each ending with its own boss.',

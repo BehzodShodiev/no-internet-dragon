@@ -141,6 +141,21 @@ const tp = new Progress();
 tp.stats.missions = 25;
 tp.stats.xp = xpForLevel(10);
 const got = checkTrophies(tp).map((t) => t.id);
+// 12. the Wild Run's missions and trophies: they count only there, and a level's mission counts wherever that level is
+const st3 = store({ 'dragon.missions': slots([{ id: 'wild3', n: 0 }, { id: 'power3', n: 0 }, { id: 'volcano4k', n: 0 }]) });
+const m3 = new Missions({ storage: st3 });
+m3.startRun();
+m3.event('reach', 3, null, ctx(1));
+check('a Wild Run mission needs a Wild Run', byId(m3, 'wild3').n === 0);
+m3.event('reach', 2, null, ctx(2, 'rex', 'wild'));
+for (let n = 0; n < 3; n++) m3.event('power', 1, null, ctx(2, 'rex', 'wild'));
+m3.event('score', 4100, null, ctx(2, 'rex', 'wild'));
+check('three powers, not yet the 3rd world', byId(m3, 'power3').done && !byId(m3, 'wild3').done && byId(m3, 'volcano4k').n === 0);
+m3.event('reach', 3, null, ctx(3, 'rex', 'wild'));
+m3.event('score', 4200, null, ctx(3, 'rex', 'wild'));
+check('the 3rd world, and the points in the Volcano', byId(m3, 'wild3').done && byId(m3, 'volcano4k').done);
+const wt = (rec) => checkTrophies(new Progress(), { level: 0, loops: 0, worlds: 0, hits: 0, powers: 0, score: 0, ...rec }).map((t) => t.id);
+check('Wild Run trophies', wt({ worlds: 4, hits: 1, powers: 6 }).includes('wild4') && wt({ worlds: 4, hits: 1, powers: 6 }).includes('loaded') && !wt({ worlds: 4, hits: 1 }).includes('unhurt') && wt({ worlds: 3 }).includes('unhurt') && !wt({ worlds: 7 }).includes('wild8'), wt({ worlds: 8, powers: 6 }).join());
 check('mission and level trophies', got.includes('missions25') && got.includes('level10') && ACHIEVEMENTS.length >= 26, got.join(','));
 
 console.log(fails ? `\n${fails} mission check(s) failed` : '\nall mission checks passed');

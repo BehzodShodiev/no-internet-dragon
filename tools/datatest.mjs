@@ -184,6 +184,36 @@ await s.evaluate("(async () => { const g = window.__game; g.board.syncProgress(g
 r = await row();
 check('XP and mastery reach the row', r?.progress?.stats?.xp === 500 && r.progress.stats.m_ghidorah === 1600, JSON.stringify(r?.progress?.stats));
 
+// 9. the Wild Run's boards: this week's (wk, week x 1e6 + score) and all time's (wild), posted in one write that names
+// only what improved; last week's scores read as nothing; the new stats merge without touching the old ones
+await open({ mockmine: '1' });
+const week = Math.floor((dday + 3) / 7);
+const names = (o) => Object.keys(o).filter((k) => !['at', 'view', 'stage'].includes(k)).sort().join();
+const post = async (score) => { await s.evaluate('window.__mockWrites.length = 0'); await s.evaluate(`window.__game.board.submit(['wk', 'wild'], ${score}, { view: '2d', stage: 3 })`); await s.evaluate('window.__game.board._writing'); return writes(); };
+const wkRows = await s.evaluate("JSON.stringify(window.__game.board.rows('wk'))").then(JSON.parse);
+check("this week's board hides last week's scores", wkRows.length === 3 && wkRows[0].best === 9350 && !wkRows.some((x) => x.id === 'u_b'), JSON.stringify(wkRows.map((x) => [x.id, x.best])));
+const wildRows = await s.evaluate("JSON.stringify(window.__game.board.rows('wild'))").then(JSON.parse);
+check('the all-time board keeps them', wildRows[0].id === 'u_b' && wildRows[0].best === 99000);
+let p9 = await post(4321.7);
+check('a Wild Run posts both boards in one write', p9.length === 1 && p9[0].op === 'update' && names(p9[0].body) === 'wild,wk' && p9[0].body.wk === week * 1e6 + 4321 && p9[0].body.wild === 4321, JSON.stringify(p9));
+r = await row();
+check('and keeps every other field', r.best === 500 && r.l3 === 900 && r.l2 === 0 && r.progress?.stats?.crystals === 42 && r.progress.stats.runs === 3, JSON.stringify(r));
+check('a lower score posts nothing', (await post(4000)).length === 0);
+await s.evaluate(`(() => { const d = window.__mockDocs.get('scores/u_me'); d.wk = ${(week - 1) * 1e6 + 8000}; d.wild = 8000; const b = window.__game.board; b.mine.wk = d.wk; b.mine.wild = d.wild; return 1; })()`);
+check('your score of last week reads as zero', (await s.evaluate("window.__game.board.myBest('wk')")) === 0 && (await s.evaluate("window.__game.board.myBest('wild')")) === 8000);
+p9 = await post(5000);
+check('a new week posts below the all-time best, and leaves that alone', p9.length === 1 && names(p9[0].body) === 'wk' && (await row()).wild === 8000, JSON.stringify(p9));
+p9 = await post(2.5e6);
+check('a huge score stays in its week', p9.length === 1 && Math.floor(p9[0].body.wk / 1e6) === week, JSON.stringify(p9));
+const mg = await s.evaluate(`(() => { const P = window.__game.progress.constructor; localStorage.setItem('dragon.progress', JSON.stringify({ stats: { crystals: 640, gunships: 2, runs: 9, xp: 250, bestL1: 3000 }, unlocked: ['kaiju'], spent: 300, owned: ['midnight'] }));
+  const old = new P(), a = new P(), b = new P(), day = ${dday};
+  a.playedOn(day - 9); a.playedOn(day - 9); a.playedOn(day - 2); b.playedOn(day - 4); b.add('hits', 7); a.add('hits', 3); a.add('worlds', 5);
+  a.merge(b.toJSON());
+  return JSON.stringify({ old: old.toJSON(), balance: old.balance, a: a.stats, first: 1e5 - a.stats.born - day }); })()`).then(JSON.parse);
+check('an old save loads unchanged', mg.old.stats.crystals === 640 && mg.old.stats.gunships === 2 && mg.old.stats.runs === 9 && mg.old.stats.xp === 250 && mg.old.stats.bestL1 === 3000 && mg.old.spent === 300 && mg.old.owned.join() === 'midnight', JSON.stringify(mg.old));
+check('Kaiju Level 2 brought its 100 crystals', mg.balance === 640 + 100 - 300, String(mg.balance));
+check('two devices merge: the first day, the last day, the larger counts', mg.first === -9 && mg.a.days === 2 && mg.a.lastDay === dday - 2 && mg.a.hits === 7 && mg.a.worlds === 5, JSON.stringify([mg.first, mg.a.days, mg.a.hits, mg.a.worlds]));
+
 await s.close();
 await close();
 console.log(fails ? `\n${fails} check(s) failed` : '\nall data checks passed');

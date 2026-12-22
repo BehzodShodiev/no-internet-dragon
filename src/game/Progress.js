@@ -4,8 +4,14 @@ const KEY = 'dragon.progress';
 // xp: Kaiju XP (runs and missions, see game/Missions.js); missions: missions finished; m_<monster id>: the XP earned
 // with that monster (its mastery, which unlocks its looks); bestL1-7: the best score in one run of each level (normal
 // runs, not the Daily or the modes). Like every stat they only grow and merge by the larger value.
-export const STATS = ['runs', 'crystals', 'gunships', 'smashes', 'rages', 'closeCalls', 'bestScore', 'dailies', 'lastDaily',
+// The Wild Run's: wildRuns, hits (hearts lost), worlds (entered by choice), bestWorld (the most in one run). Whether people
+// come back: days (played on), lastDay, playS (seconds in runs), and born = 1e5 - the first day, so that the larger value is
+// the earlier day and the usual merge keeps it.
+export const STATS = ['wildRuns', 'hits', 'worlds', 'bestWorld', 'days', 'lastDay', 'playS', 'born', 'runs', 'crystals', 'gunships', 'smashes', 'rages', 'closeCalls', 'bestScore', 'dailies', 'lastDaily',
   'xp', 'missions', 'm_kaiju', 'm_ghidorah', 'm_mothra', 'm_stormwing', 'm_rex', 'm_ramhead', 'm_dunegolem', 'm_geode', 'bestL1', 'bestL2', 'bestL3', 'bestL4', 'bestL5', 'bestL6', 'bestL7'];
+
+/** Crystals to spend for every Kaiju Level reached. */
+export const LEVEL_CRYSTALS = 100;
 
 /** Kaiju XP from level k to level k + 1: 200, 300, 400… */
 export const levelStep = (k) => 100 + 100 * k;
@@ -47,9 +53,17 @@ export class Progress {
     for (const id of data?.owned || []) if (typeof id === 'string') this.owned.add(id);
   }
 
-  /** Crystals available to spend in the shop. */
+  /** Crystals available to spend in the shop: those collected, and LEVEL_CRYSTALS for every Kaiju Level reached. */
   get balance() {
-    return Math.max(0, this.stats.crystals - this.spent);
+    return Math.max(0, this.stats.crystals + LEVEL_CRYSTALS * (kaijuLevel(this.stats.xp).level - 1) - this.spent);
+  }
+
+  /** Counts today as a day played (once), and the first one ever. */
+  playedOn(day) {
+    if (!this.stats.born) this.stats.born = 1e5 - day;
+    if (this.stats.lastDay >= day) return;
+    this.stats.lastDay = day;
+    this.add('days');
   }
 
   /**

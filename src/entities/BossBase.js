@@ -58,6 +58,7 @@ export class BossBase {
     this.group.visible = true;
     this.group.rotation.set(0, 0, 0);
     this._start(cycle, home, opts);
+    if (opts.hp) this.hp = this.maxHp = opts.hp; // the Wild Run sets its own
   }
 
   _start() {}

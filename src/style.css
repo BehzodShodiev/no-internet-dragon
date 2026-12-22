@@ -345,7 +345,8 @@ kbd {
 .popup.close { color: var(--gold); font-size: 13px; text-shadow: 0 0 12px rgba(255, 209, 102, 0.8), 0 2px 6px rgba(0, 0, 0, 0.7); }
 .popup.kill { color: #ffc27a; }
 .popup.big { font-size: 18px; color: var(--gold); }
-.warn {
+/* (#warnings: a stage banner of the kind 'warn' must not take these on) */
+#warnings .warn {
   position: absolute;
   left: 0;
   top: 0;
@@ -361,8 +362,8 @@ kbd {
   font: 900 20px/1 var(--ui);
   animation: blink 0.22s steps(2) infinite;
 }
-.warn::after { content: '!'; }
-.warn.low::before, .warn.mid::before, .warn.smash::before {
+#warnings .warn::after { content: '!'; }
+#warnings :is(.warn.low, .warn.mid, .warn.smash)::before {
   position: absolute;
   top: 38px;
   font: 700 9px/1 var(--ui);
@@ -370,11 +371,11 @@ kbd {
   white-space: nowrap;
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
 }
-.warn.low::before { content: 'JUMP'; }
-.warn.mid::before { content: 'DUCK'; }
-.warn.smash { background: rgba(255, 176, 32, 0.92); box-shadow: 0 0 18px rgba(255, 176, 32, 0.9); }
-.warn.smash::before { content: 'SMASH'; }
-@media (prefers-reduced-motion: reduce) { .warn { animation: none; } }
+#warnings .warn.low::before { content: 'JUMP'; }
+#warnings .warn.mid::before { content: 'DUCK'; }
+#warnings .warn.smash { background: rgba(255, 176, 32, 0.92); box-shadow: 0 0 18px rgba(255, 176, 32, 0.9); }
+#warnings .warn.smash::before { content: 'SMASH'; }
+@media (prefers-reduced-motion: reduce) { #warnings .warn { animation: none; } }
 
 #charge.ready .label { color: #c9f4ff; }
 #charge.deny { animation: deny 0.35s ease; }
