@@ -193,6 +193,7 @@ export class HUD {
       return b;
     });
     $('choice-cards').replaceChildren(...this.pickCards);
+    this.el.score.style.visibility = 'visible'; // (it may be blinking for a milestone, and the world stops now)
     this.el.choice.classList.toggle('worlds', !first);
     this.el.choice.classList.remove('hidden');
     this.selectChoice(0);
@@ -207,6 +208,40 @@ export class HUD {
     if (this.el.choice.classList.contains('hidden')) return;
     this.el.choice.classList.add('hidden');
     document.activeElement?.blur?.();
+  }
+
+  /**
+   * While the game's shaders compile: a pop-up and a banner of every kind, the warnings, the meters' glows and
+   * the cards run once under a loading screen that is 99% opaque (what a fully opaque one covers, Chrome skips).
+   * Their glows need shaders, which would otherwise be compiled mid-run: the first pop-up held a frame up for
+   * 50 ms, the first full breath 70 ms.
+   */
+  async warm() {
+    const E = this.el, wait = () => new Promise((r) => setTimeout(r, 600)); // (a tab in the background draws no frames)
+    E.loading.classList.add('thin');
+    ['', 'pick', 'close', 'kill', 'big', 'hurt'].forEach((k, i) => this.popup('SMASH +125', 200, 120 + i * 30, k));
+    this.setWarnings(['low', 'mid', 'smash'].map((kind, i) => ({ x: 400 + i * 60, y: 200, kind })));
+    const banners = ['', 'warn', 'rage', 'clear', 'piece'].map((k) => {
+      const b = el('div', `banner show ${k}`);
+      b.append(el('small', '', 'STAGE 1'), el('b', '', 'BOSS 25'));
+      return b;
+    });
+    E.hud.append(...banners);
+    const lit = [[$('charge'), 'ready'], [$('rage'), 'active'], [E.combo, 'on']].filter(([e, c]) => !e.classList.contains(c));
+    for (const [e, c] of lit) e.classList.add(c);
+    const bars = [E.chargeFill, E.rageFill, E.chainFill], widths = bars.map((e) => e.style.transform); // (an empty bar has never been drawn)
+    for (const e of bars) e.style.transform = 'scaleX(0.04)';
+    await wait();
+    bars.forEach((e, i) => { e.style.transform = widths[i]; });
+    for (const b of banners) b.remove();
+    for (const [e, c] of lit) e.classList.remove(c);
+    for (const p of this._popups) p.getAnimations().forEach((x) => x.cancel());
+    this.setWarnings([]);
+    const [a, b, c] = Object.keys(POWER);
+    this.showChoice(null, [{ power: a, world: 2 }, { power: b, world: 5 }, { power: c, world: 7 }], false, () => {});
+    await wait();
+    this.hideChoice();
+    E.loading.classList.remove('thin');
   }
 
   /** Whether the classic levels are on screen (their number keys work only then). */

@@ -9,6 +9,12 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
 const MUSIC_LEVEL = 0.36; // the music bus at full volume (the settings slider scales it)
 
+// per biome: how long the echo lasts (s), how much of the highs it loses, how much of the sound goes into it
+const REVERB = {
+  desert: [1.2, 0.5, 0.06], city: [2.4, 0.35, 0.16], volcano: [2.8, 0.9, 0.13], jungle: [1.9, 0.7, 0.11],
+  frost: [2.6, 0.35, 0.12], harbor: [1.6, 0.45, 0.08], hollow: [2.2, 0.65, 0.12], other: [1.5, 0.5, 0.1],
+};
+
 export class AudioEngine {
   constructor() {
     this.ctx = null;
@@ -62,17 +68,19 @@ export class AudioEngine {
     this.musicBus = bus(this.musicOn ? this.musicLevel : 0);
     this.uiBus = bus(0.5 * this.vol.sfx);
     this.amb = bus(0.9 * this.vol.sfx);
-    // reverb send (impulse per biome, see setBiome)
-    this.reverb = ctx.createConvolver();
-    const rev = ctx.createGain();
-    rev.gain.value = 0.9;
-    this.reverb.connect(rev).connect(this.out);
+    // reverb send (a reverb per biome, see setBiome)
+    this.reverb = null;
+    this._reverbs = {};
+    this._impulses = {};
+    this.revOut = ctx.createGain();
+    this.revOut.gain.value = 0.9;
+    this.revOut.connect(this.out);
     this.sfxSend = ctx.createGain();
     this.sfxSend.gain.value = 0.1;
-    this.master.connect(this.sfxSend).connect(this.reverb);
+    this.master.connect(this.sfxSend);
     this.musicSend = ctx.createGain();
     this.musicSend.gain.value = 0.22;
-    this.musicBus.connect(this.musicSend).connect(this.reverb);
+    this.musicBus.connect(this.musicSend);
     // shared noise buffer and the roar's distortion curve
     const len = ctx.sampleRate * 2;
     this.noise = ctx.createBuffer(1, len, ctx.sampleRate);
@@ -109,32 +117,59 @@ export class AudioEngine {
     g.setTargetAtTime(this.musicLevel, t + hold, 0.35);
   }
 
+  /**
+   * One step towards a biome's reverb, which is made once and kept: first its impulse, then the convolver
+   * (being handed the impulse takes the browser 30 to 40 ms). A Wild Run does this for the worlds on offer
+   * while the cards come up. False when there was nothing left to do.
+   */
+  prepare(biome) {
+    if (!this.ctx) return false;
+    const ctx = this.ctx, spec = REVERB[biome] || REVERB.other, key = spec.join();
+    if (this._reverbs[key]) return false;
+    if (this._impulses[key]) {
+      const conv = ctx.createConvolver();
+      conv.buffer = this._impulses[key];
+      conv.connect(this.revOut);
+      this._reverbs[key] = conv;
+      return true;
+    }
+    const [secs, dark] = spec;
+    const n = Math.floor(ctx.sampleRate * secs), k = 1 - dark * 0.9; // darker biomes lose the highs
+    const buf = ctx.createBuffer(2, n, ctx.sampleRate);
+    const src = this.noise.getChannelData(0), m = src.length, STEP = 64;
+    for (let c = 0; c < 2; c++) {
+      const d = buf.getChannelData(c);
+      let lp = 0, j = (c * 31013) % m, e = 1;
+      for (let i = 0; i < n; i += STEP) { // the fade (1 - i / n) ^ 2.6 in short straight pieces
+        const end = Math.min(n, i + STEP), e1 = Math.pow(1 - end / n, 2.6), de = (e1 - e) / (end - i);
+        for (let q = i; q < end; q++) {
+          lp += (src[j] - lp) * k;
+          if (++j === m) j = 0;
+          d[q] = lp * e;
+          e += de;
+        }
+        e = e1;
+      }
+    }
+    this._impulses[key] = buf;
+    return true;
+  }
+
   /** Reverb size and ambience per biome: open desert, a city canyon, a dark volcanic hall, a damp forest. */
   setBiome(biome) {
     this.biome = biome;
     if (!this.ctx) return;
     const ctx = this.ctx, t = ctx.currentTime;
-    const spec = { desert: [1.2, 0.5, 0.06], city: [2.4, 0.35, 0.16], volcano: [2.8, 0.9, 0.13], jungle: [1.9, 0.7, 0.11], frost: [2.6, 0.35, 0.12], harbor: [1.6, 0.45, 0.08], hollow: [2.2, 0.65, 0.12] }[biome] || [1.5, 0.5, 0.1];
-    const [secs, dark, send] = spec;
-    // each biome's impulse is made once and kept (making it took 18-34 ms, at every run start, level pick and
-    // world change), and the convolver only gets a new one when the biome really changes
-    const key = spec.join();
-    const imp = (this._impulses ||= {});
-    let buf = imp[key];
-    if (!buf) {
-      const n = Math.floor(ctx.sampleRate * secs);
-      buf = imp[key] = ctx.createBuffer(2, n, ctx.sampleRate);
-      for (let c = 0; c < 2; c++) {
-        const d = buf.getChannelData(c);
-        let lp = 0;
-        for (let i = 0; i < n; i++) {
-          const w = Math.random() * 2 - 1;
-          lp += (w - lp) * (1 - dark * 0.9); // darker biomes lose the highs
-          d[i] = lp * Math.pow(1 - i / n, 2.6);
-        }
+    const spec = REVERB[biome] || REVERB.other, send = spec[2];
+    while (this.prepare(biome));
+    const conv = this._reverbs[spec.join()];
+    if (this.reverb !== conv) { // the sends move over; the old world's echo rings out by itself
+      for (const s of [this.sfxSend, this.musicSend]) {
+        if (this.reverb) s.disconnect(this.reverb);
+        s.connect(conv);
       }
+      this.reverb = conv;
     }
-    if (this.reverb.buffer !== buf) this.reverb.buffer = buf;
     this.sfxSend.gain.setTargetAtTime(send, t, 0.3);
     this.musicSend.gain.setTargetAtTime(send * 1.6, t, 0.3);
     const want = { wind: biome === 'desert' || biome === 'frost' ? 1 : biome === 'harbor' ? 0.7 : biome === 'volcano' || biome === 'jungle' || biome === 'hollow' ? 0.35 : 0.2, city: biome === 'city' ? 1 : 0, lava: biome === 'volcano' ? 1 : 0 };

@@ -82,6 +82,10 @@ const SCENES = {
   'thornwood-boss-3d': { level: 3, view: '3d', quality: 'high', after: 'g.nextBossScore = 0;', every: 'if (g.boss.state === "fight") { g.charge = 1; g._breath(); }' },
   'frostfall-boss-3d': { level: 4, view: '3d', quality: 'high', after: 'g.nextBossScore = 0;', every: 'if (g.boss.state === "fight") { g.charge = 1; g._breath(); }' },
   'volcano-storm-3d': { level: 2, view: '3d', quality: 'high', after: 'g.bossesSeen = 1; g.nextBossScore = 0;', every: 'if (g.boss.state === "fight") { g.charge = 1; g._breath(); }' },
+  // the Wild Run from its first seconds: the first cards, the first boss, the cards after it, the move into a second world
+  'wild-3d': { level: 0, view: '3d', quality: 'high', wild: true, secs: 70 },
+  'wild-2d': { level: 0, view: '2d', quality: 'high', wild: true, secs: 70 },
+  'wild-phone': { level: 0, view: '3d', quality: 'medium', wild: true, secs: 70, screen: { w: 390, h: 844, dpr: 2, mobile: true }, budgetless: true },
   // the title right after loading (background bakes and monster builds), and pressing jump to start a run
   'title-idle': { kind: 'title', level: 0 },
   'run-start': { kind: 'start', level: 0, view: '2d', quality: 'high' },
@@ -120,7 +124,7 @@ for (const name of pick) {
   } else {
     await s.evaluate(`(() => { const g = window.__game; g.selectLevel(${sc.level}, true);
       g.rig.setMode('${sc.view}'); g.rig.raw = g.rig.blend = ${sc.view === '3d' ? 1 : 0}; g.hud.setView('${sc.view}');
-      g._setQuality('${sc.quality}', false); g.selectMonster('${sc.monster || 'kaiju'}', true); return true; })()`);
+      g._setQuality('${sc.quality}', false); g.selectMonster('${sc.monster || 'kaiju'}', true); ${sc.wild ? "g.setMode('wild');" : ''} return true; })()`);
     if (sc.kind === 'start') {
       await sleep(12000); // let the title's background work finish, then time pressing jump
       if (A.raster) await traceStart(s);
@@ -138,7 +142,8 @@ for (const name of pick) {
       if (A.raster) await traceStart(s);
       await sleep(4000); // warm-up: first spawns, shader variants, the boss arriving
       await resetPerf(s);
-      await sleep(secs * 1000);
+      await sleep((sc.secs || secs) * 1000);
+      if (sc.wild) console.log(`      wild: ${await s.evaluate('(() => { const w = window.__game.wild; return w ? w.worlds.length + " world(s), " + w.powers.length + " power(s), " + w.hearts + " heart(s), state " + window.__game.state : "no wild run"; })()')}`);
     }
   }
   const st = await s.evaluate('JSON.stringify(window.__perf.snapshot())').then((j) => JSON.parse(j));

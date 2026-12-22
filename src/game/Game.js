@@ -783,7 +783,7 @@ export class Game {
   _openChoice() {
     const w = this.wild;
     this.choiceDue = 0;
-    this.choice = { cards: w.offer(), t: 0, sel: 0 };
+    this.choice = { cards: w.offer(), t: 0, sel: 0, ready: 0 };
     this.state = 'choice';
     this.dragon.group.visible = true; // (it may be flickering after a hit)
     this.audio.setRotor(0);
@@ -1020,7 +1020,9 @@ export class Game {
     if (!this.dragons[this.monster.id]) this._buildMonster(this.monster);
 
     await step(0.93, 'Compiling shaders…');
+    const warm = this.hud.warm();
     await this._prewarm();
+    await warm;
 
     this._bindUI();
     this.selectLevel(this.levelIndex, true);
@@ -1062,7 +1064,7 @@ export class Game {
     window.__loadTimes = this.loadTimes;
     this.state = 'title';
     this.hud.setMenu(true);
-    this.hud.hideLoading();
+    this.covered = 2; // the canvas still shows the prewarm's jumble of samples: the loading screen stays until the title is drawn
     this._prebuildMonsters();
     this._renderMissions();
     this.hud.show('title', true);
@@ -3001,6 +3003,7 @@ export class Game {
     perf?.renderBegin();
     this.renderer.render(this.time, this.reducedMotion ? this.flash * 0.25 : this.flash, this.flashColor);
     perf?.renderEnd();
+    if (this.covered && --this.covered === 0) this.hud.hideLoading();
   }
 
   _update(realDt) {
@@ -3009,7 +3012,15 @@ export class Game {
     let dt = realDt;
 
     if (st === 'choice') { // a Wild Run's cards are up: the world waits
-      this.choice.t += realDt;
+      const c = this.choice;
+      c.t += realDt;
+      // while the cards slide in (the browser moves them by itself) and are still locked: the echoes of the
+      // worlds on offer, one step per frame
+      while (c.t > 0.05 && c.ready < c.cards.length) {
+        const world = c.cards[c.ready].world;
+        if (world && this.audio.prepare(LEVELS[world - 1].biome)) break;
+        c.ready++;
+      }
       this._scoreMusic(realDt);
       return;
     }
