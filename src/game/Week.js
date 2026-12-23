@@ -17,7 +17,7 @@ export const WEEK = {
   smash: 1, boss: 5, // damage of a smash, and of each hit point taken off a boss
   visitK: 5, // hits on the Colossus itself count this many times
   visitWorld: 3, visitTime: 30, // it comes in this world of a Wild Run, and stays this many seconds
-  minHp: 1500, grow: 1.15, // its health: last week's damage and 15% more, but never less than minHp
+  minHp: 4000, grow: 1.15, // its health: last week's damage and 15% more, but never less than minHp (about 28 ordinary runs)
   marks: [0.25, 0.5, 0.75, 1], markPay: [40, 60, 80, 120], // crystals at each share of its health
   days: [1, 2, 3, 5], dayPay: [20, 30, 50, 100], // crystals for this many days played in a week
   flags: 8, flagGap: 30, // the most flags in a run, and the least distance between two

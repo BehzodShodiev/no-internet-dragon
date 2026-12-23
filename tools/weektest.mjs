@@ -34,9 +34,9 @@ const junk = [null, 7, 'x', [], {}, { w: W, d: 'NaN' }, { w: W, d: -50 }, { w: W
 check('broken rows count as nothing', junk.every((j) => readWeek(j, W).d === 0) && colossus(junk, W).damage === 0);
 
 // ---------------------------------------------------------------- the Colossus
-const team = [a2, { w: W, d: 400, h: 1500, pd: 0, ph: 0, f: 2000 }, { w: W, d: 35, h: 1500 }];
+const team = [a2, { w: W, d: 1000, h: 1500, pd: 0, ph: 0, f: 2000 }, { w: W, d: 35, h: 1500 }];
 const c = colossus(team, W);
-check('its damage is the sum of the rows', c.damage === 500 && c.hp === WEEK.minHp && c.players === 3 && c.marks === 1, JSON.stringify(c));
+check('its damage is the sum of the rows', c.damage === 1100 && c.hp === WEEK.minHp && c.players === 3 && c.marks === 1, JSON.stringify(c));
 const big = [{ w: W, d: 3000, h: 1500 }, { w: W, d: 1000, h: 1500 }];
 const next = colossus(big, W + 1);
 check('the next one has 15% more than last week dealt', next.hp === 4600 && next.damage === 0 && next.share === 0, String(next.hp));

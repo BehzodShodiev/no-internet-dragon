@@ -21,9 +21,9 @@
   Object.assign(docs.get('scores/u_d'), { wk: week * 1e6 + 1480, wild: 5100 });
   Object.assign(docs.get('scores/u_b'), { wk: (week - 1) * 1e6 + 99000, wild: 99000 });
   // the week (Week.js): what three colleagues did to this week's Colossus and where their best runs ended; one played last week only
-  docs.get('scores/u_a').week = { w: week, d: 620, h: 1500, pd: 0, ph: 0, f: 1240 };
-  docs.get('scores/u_c').week = { w: week, d: 240, h: 1500, pd: 0, ph: 0, f: 560 };
-  docs.get('scores/u_d').week = { w: week, d: 90, h: 1500, pd: 0, ph: 0, f: 270 };
+  docs.get('scores/u_a').week = { w: week, d: 1650, h: 4000, pd: 0, ph: 0, f: 1240 };
+  docs.get('scores/u_c').week = { w: week, d: 640, h: 4000, pd: 0, ph: 0, f: 560 };
+  docs.get('scores/u_d').week = { w: week, d: 240, h: 4000, pd: 0, ph: 0, f: 270 };
   docs.get('scores/u_b').week = { w: week - 1, d: 800, h: 1500, pd: 0, ph: 0, f: 3000 };
   if (q.get('mockmine')) docs.set('scores/u_me', { best: 500, l2: 0, l3: 900, at: 1, progress: { stats: { crystals: 42, runs: 3 }, unlocked: ['kaiju'] } });
   const failMode = q.get('mockfail') || '';
