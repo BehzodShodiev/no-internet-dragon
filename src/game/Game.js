@@ -611,11 +611,10 @@ export class Game {
   setDaily(day = dayId()) {
     if (this.state !== 'title' && this.state !== 'over') return null;
     if (!this.daily) this._dailyPrev = this.monster.id;
-    this.modeRun = null;
-    this.wild = null;
     const d = (this.daily = dailyFor(day));
-    this.level = d.level;
-    this.stages.setLevel(d.level);
+    this.modeRun = MODES.wild; // (a Wild Run that posts to the Daily board only)
+    this.selectMonster(d.monster.id, true); // a locked featured monster is playable for the day
+    this._newWild(d.seed);
     this.hud.boardField = 'daily';
     if (this.obstacles) {
       this.obstacles.reset();
@@ -625,7 +624,6 @@ export class Game {
       this.supply?.clear();
       this._setupWorld(true);
     }
-    this.selectMonster(d.monster.id, true); // a locked featured monster is playable for the day
     this.hi = this._dailyBest();
     this.hud.setHi(this.hi);
     this._onBoard();
@@ -673,7 +671,7 @@ export class Game {
   }
 
   _firstBanner() {
-    if (this.wild) return { sub: 'WILD RUN', title: this.level.name };
+    if (this.wild) return { sub: this.daily ? `DAILY · ${this.daily.power.name}` : 'WILD RUN', title: this.level.name };
     return { sub: `LEVEL ${this.level.id} · STAGE 1`, title: this.stages.current.title };
   }
 
@@ -682,9 +680,9 @@ export class Game {
     const m = this.modeRun;
     if (!m) return;
     if (this.wild) {
-      // a flag for each colleague's best run of the week, where it ended
+      // a flag for each colleague's best run of the week, where it ended (not in the Daily, which is another race)
       const b = this.board;
-      this.flags.set(flagsFor(b.weeks, weekOf(), b.me).map((f) => ({ at: f.at, name: b.name(f.id) })), this.renderer.renderer);
+      this.flags.set((this.daily ? [] : flagsFor(b.weeks, weekOf(), b.me)).map((f) => ({ at: f.at, name: b.name(f.id) })), this.renderer.renderer);
       if (isNewcomer(this, store)) {
         this.lesson = { wait: null, acts: {}, boss: false };
         this.pendingBanner = null; // the first prompt goes where the banner would be
@@ -729,8 +727,9 @@ export class Game {
   // ------------------------------------------------------------------ the Wild Run: hearts, powers, choices (rules: WildRun.js)
   /** A fresh Wild Run for a seed, and the level settings of the world it starts in. */
   _newWild(seed) {
-    const st = this.progress.stats;
-    this.wild = new WildRun({ seed, runs: st.runs || 0, level: kaijuLevel(st.xp || 0).level, trait: this.monster.trait, world: this.wildStart, giant: this.wildGiant || giantOf(weekOf()).id });
+    const st = this.progress.stats, d = this.daily;
+    const own = d ? { world: d.base.id, daily: { power: d.power.id } } : { runs: st.runs || 0, level: kaijuLevel(st.xp || 0).level, world: this.wildStart };
+    this.wild = new WildRun({ seed, trait: this.monster.trait, giant: this.wildGiant || giantOf(weekOf()).id, ...own });
     this.level = this.wild.level();
     this.stages.setLevel(this.level);
   }
@@ -887,8 +886,8 @@ export class Game {
       const b = this._modeBest(m);
       if ($(`${m.id}-best`)) $(`${m.id}-best`).textContent = b ? `BEST ${b.toLocaleString('en-US')}` : '';
     }
-    $('daily-what').textContent = `${d.base.name} · ${d.monster.name} · ${d.mod.name}`;
-    $('daily-mod').textContent = `${d.mod.desc}. Same seed for everyone, today only.`;
+    $('daily-what').textContent = `${d.monster.name} · ${d.power.name}`;
+    $('daily-mod').textContent = `Starts in ${d.base.short}, with the same cards for everyone. Today only.`;
     const best = this._dailyBest();
     $('daily-best').textContent = best ? `BEST ${best.toLocaleString('en-US')}` : 'PLAY';
   }
@@ -1912,7 +1911,7 @@ export class Game {
       this.pendingReveal = this.sim ? null : m; // shown over the game-over screen
     }
     if (this.board.enabled && !this.sim) {
-      this.board.submit(this.wild ? ['wk', 'wild'] : this.level.field, s, { view: this.rig.mode, stage: this.stages.number, day: this.daily?.day ?? this.runDay }).then((ok) => {
+      this.board.submit(this.wild && !this.daily ? ['wk', 'wild'] : this.level.field, s, { view: this.rig.mode, stage: this.stages.number, day: this.daily?.day ?? this.runDay }).then((ok) => {
         run.posted = ok;
         if (this.board.saveError === 'readonly') this.hud.toast("Score not saved: you have view-only access. Ask the game's owner for Contributor access.", 4500);
         else if (this.board.saveError === 'network') this.hud.toast("Couldn't save your score. Check your connection.", 3500);

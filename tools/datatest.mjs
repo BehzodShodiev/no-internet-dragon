@@ -23,7 +23,11 @@ const check = (name, ok, detail = '') => {
 async function open(params) {
   const u = new URL(url);
   for (const [k, v] of Object.entries(params)) u.searchParams.set(k, v);
+  // (Chrome lets the old page save its progress even after the new one has started, which would undo the wipe)
+  await s.evaluate(`window.__old = true; ${params.wipe ? 'Storage.prototype.setItem = () => {};' : ''}`);
   await s.navigate(u.toString());
+  // (on a busy machine the old page can still answer for a moment, and it is on its title too)
+  for (let i = 0; i < 100 && (await s.evaluate('window.__old')); i++) await sleep(50);
   if (!(await s.waitState('title', 90000))) throw new Error('no title');
   for (let i = 0; i < 40; i++) {
     if ((await s.evaluate('window.__game.board.status')) === 'ready') break;
@@ -265,6 +269,25 @@ w10 = await ran({ week, damage: 45, hp: 1500, best: 700 });
 await s.evaluate('window.__game._payWeek()');
 const ro10 = await s.evaluate("(() => { const g = window.__game; return JSON.stringify({ search: location.search, bonus: g.progress.stats.bonus, readOnly: g.board.readOnly, week: g.board.weeks.get('u_me') || null }); })()").then(JSON.parse);
 check('a view-only viewer writes and earns nothing', w10.length === 0 && ro10.bonus === 0 && ro10.week === null, JSON.stringify([w10.map((x) => x.op), ro10]));
+
+// 11. the Daily Challenge is a Wild Run of its own: it posts to its board only, plants no flag, and leaves your monster alone
+await open({ mockmine: '1', wipe: '1' });
+await gate();
+await s.evaluate("window.__game.selectMonster('kaiju'); window.__game.startDaily()");
+await s.waitState('running', 30000);
+const d11 = await s.evaluate(`(() => { const g = window.__game; window.__mockWrites.length = 0; const at = { seed: g.seed, day: g.daily?.seed, start: g.wild?.powers.join(), power: g.daily?.power.id, monster: g.monster.id, want: g.daily?.monster.id, field: g.level.field, flags: g.flags.count, hearts: g.wild?.hearts };
+  g.score = 2345; g.dist = 500; g.dealt = 12; g._die(); return JSON.stringify(at); })()`).then(JSON.parse);
+check('the Daily starts with its power, monster and seed, and without flags', d11.seed === d11.day && d11.start === d11.power && d11.monster === d11.want && d11.field === 'daily' && d11.flags === 0 && d11.hearts === 3, JSON.stringify(d11));
+await s.waitState('over', 30000);
+await s.evaluate('window.__game.board._writing');
+await sleep(300);
+const w11 = await writes(), all11 = [...new Set(w11.flatMap((x) => Object.keys(x.body)))].sort().join();
+r = await row();
+check('it posts to the Daily board, and nothing to the Wild Run ones', w11.every((x) => x.op === 'update') && all11 === 'at,daily,progress,stage,view,week' && r.daily === dday * 1e6 + 2345 && !r.wk && !r.wild, all11);
+check('its damage counts for the Colossus, without a flag', r.week.d === 12 && r.week.f === 0, JSON.stringify(r.week));
+await s.evaluate('window.__game.hud.hideReveal?.(); window.__game._toTitle()');
+const t11 = await s.evaluate('JSON.stringify({ daily: !!window.__game.daily, monster: window.__game.monster.id, field: window.__game.level.field, short: window.__game.level.short })').then(JSON.parse);
+check('the title is back on the Wild Run, with your own monster', !t11.daily && t11.monster === 'kaiju' && t11.field === 'wk', JSON.stringify(t11));
 
 await s.close();
 await close();

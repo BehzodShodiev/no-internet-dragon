@@ -29,7 +29,7 @@ const worlds = Number(A.worlds || (quick ? 4 : 8));
 const bot = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'bot.js'), 'utf8');
 
 const jobs = [];
-// --daily N: the next N Daily Challenges (from today), each in 2D and 3D with its featured monster and modifier
+// --daily N: the next N Daily Challenges (from today), each in 2D and 3D with its featured monster and starting power
 const dailyN = A.daily ? Number(A.daily) : 0;
 if (dailyN) {
   const today = Math.floor(Date.now() / 864e5);
@@ -61,7 +61,7 @@ async function runJob(s, j) {
     // the day decides level, monster and seed; the job takes them on so the run checks below hold
     const d = await s.evaluate(`(() => { const g = window.__game; g.setDaily(${j.daily});
       if (g.rig.mode !== '${j.view}') { g.rig.setMode('${j.view}'); g.rig.raw = g.rig.blend = '${j.view}' === '3d' ? 1 : 0; g.hud.setView('${j.view}'); }
-      return JSON.stringify({ level: g.level.id, monster: g.monster.id, seed: g.seedBase, mod: g.daily.mod.id }); })()`);
+      return JSON.stringify({ level: g.level.id, monster: g.monster.id, seed: g.seedBase, mod: g.daily.power.id }); })()`);
     Object.assign(j, JSON.parse(d));
   }
   const setup = j.daily ? j.monster : await s.evaluate(`(() => { const g = window.__game; ${j.mode === 'wild' ? `g.wildStart = ${j.world}; window.__cards = '${j.cards}'; window.__powers = ${JSON.stringify(j.powers)};` : ''} ${j.mode ? `g.setMode('${j.mode}');` : `g.selectLevel(${j.level - 1}, true);`}
@@ -79,9 +79,9 @@ async function runJob(s, j) {
     const st = await s.evaluate(`(() => { const g = window.__game, B = window.__bot; return { t: g.time, loops: g.stages.cycle, worlds: g.wild ? g.wild.depth + 1 : 0, deaths: B.deaths + B.saves, score: g.score | 0, stage: g.stages.number, gunships: g.bossesDowned, state: g.state, monster: g.monster.id, level: g.level.id, seed: g.seedBase }; })()`);
     if (!st || st.__error) return { ...j, error: 'eval ' + JSON.stringify(st) };
     // the run must still be the one that was asked for (a page reload would silently swap it)
-    if (st.monster !== j.monster || (!j.mode && st.level !== j.level) || st.seed !== j.seed) return { ...j, error: `wrong run: ${st.monster} L${st.level} seed ${st.seed}` };
+    if (st.monster !== j.monster || (!j.mode && !j.daily && st.level !== j.level) || st.seed !== j.seed) return { ...j, error: `wrong run: ${st.monster} L${st.level} seed ${st.seed}` };
     const gameT = st.t - start;
-    const done = j.mode === 'wild' ? st.worlds >= worlds : st.loops >= loops;
+    const done = j.mode === 'wild' || j.daily ? st.worlds >= worlds : st.loops >= loops;
     if (st.deaths > 0 || done || gameT > maxGame) {
       const B = await s.evaluate('JSON.stringify(window.__bot)');
       const b = JSON.parse(B);

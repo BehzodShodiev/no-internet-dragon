@@ -4,6 +4,8 @@
 import { WildRun, WILD, POWERS, POWER, POW, startWorld, worldPoints } from '../src/game/WildRun.js';
 import { LEVELS } from '../src/game/Stages.js';
 import { TRAITS } from '../src/game/Traits.js';
+import { dailyFor } from '../src/game/Daily.js';
+import { WEEK } from '../src/game/Week.js';
 import { Session, sleep } from './lib/cdp.mjs';
 import { serve, args } from './lib/server.mjs';
 
@@ -16,6 +18,22 @@ const check = (name, ok, detail = '') => {
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 // ---------------------------------------------------------------- the rules
+{
+  // the Daily Challenge: the same start, power and cards for everyone, whatever their level and number of runs
+  const day0 = 20800, days = Array.from({ length: 240 }, (_, i) => dailyFor(day0 + i));
+  const daily = (d, extra = {}) => new WildRun({ seed: d.seed, trait: d.monster.trait, world: d.base.id, daily: { power: d.power.id }, ...extra });
+  check('a day is the same for everyone', days.every((d) => { const a = daily(d, { runs: 0, level: 1 }), b = daily(d, { runs: 80, level: 12 });
+    for (let n = 0; n < 5; n++) { const x = a.offer(); if (!same(x, b.offer())) return false; a.take(x[n % 3]); b.take(x[n % 3]); } return same(a.worlds, b.worlds) && same(a.powers, b.powers); }));
+  check('it starts with a power that is not the monster\'s own, never offers it again, and opens every level\'s powers', days.every((d) => d.power.id !== d.monster.trait && daily(d).has(d.power.id) && !daily(d).pool().includes(d.power.id))
+    && days.some((d) => daily(d).offer().some((c) => POWER[c.power]?.level > 1)));
+  check('it never starts in a three-star world, and goes to its own board', days.every((d) => d.base.stars <= 2) && daily(days[0]).level().field === 'daily' && new WildRun({ seed: 1 }).level().field === 'wk');
+  check('every monster and most powers get their day', new Set(days.map((d) => d.monster.id)).size === 8 && new Set(days.map((d) => d.power.id)).size === 16, `${new Set(days.map((d) => d.power.id)).size} powers`);
+  // the Colossus: in the third world only, instead of that world's boss
+  const g = new WildRun({ seed: 5, runs: 9, giant: 'ironhorn' });
+  for (let n = 0; n < 5; n++) g.take(g.offer()[0]);
+  const bosses = g.stages.filter((s) => s.boss);
+  check('the Colossus waits in the third world', bosses.length === 5 && bosses.every((s, i) => !!s.colossus === (i + 1 === WEEK.visitWorld)) && bosses[2].bossId === 'ironhorn', bosses.map((s) => s.bossId).join());
+}
 check('16 powers with unique ids, a text and an icon each', POWERS.length === 16 && new Set(POWERS.map((p) => p.id)).size === 16 && POWERS.every((p) => p.name && p.key && p.icon && p.tint));
 check('10 powers open from the start; levels 2 to 7 add one each', POWERS.filter((p) => p.level === 1).length === 10 && [2, 3, 4, 5, 6, 7].every((n) => POWERS.filter((p) => p.level === n).length === 1));
 check('every monster ability is a power', Object.keys(TRAITS).every((t) => POWER[t]));

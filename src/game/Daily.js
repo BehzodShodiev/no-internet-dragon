@@ -1,29 +1,20 @@
-// The Daily Challenge: one seeded run a day for the whole company. The day number (UTC) picks the level,
-// a featured monster (often a locked one, playable for that day only) and a modifier; everyone gets the
-// same seed, with unlimited attempts, and the best counts on the Daily board (field 'daily', stored as
-// day * 1e6 + score so today's scores sort first; see Leaderboard.js). Modifiers only adjust the level's
-// existing knobs (pace, breath, Rage, time of day, tightness), so the autopilot can check each day.
+// The Daily Challenge: one Wild Run a day that is the same for the whole company. The day number (UTC) picks the world it
+// starts in, a featured monster (often a locked one, playable for that day only) and the power everyone begins with; the
+// seed deals everyone the same cards, with every power open whatever your Kaiju Level. Attempts are unlimited, and the best
+// counts on the Daily board (field 'daily', stored as day * 1e6 + score so today's scores sort first; see Leaderboard.js).
+// Hearts, worlds and cards are the Wild Run's (WildRun.js).
 import { LEVELS } from './Stages.js';
+import { POWERS } from './WildRun.js';
 import { MONSTERS } from '../entities/Monsters.js';
 
 export const dayId = (t = Date.now()) => Math.floor(t / 864e5);
 
-export const MODS = [
-  { id: 'turbo', name: 'Turbo', desc: 'Everything runs 15% faster', apply: (lv) => ({ pace: lv.pace * 1.15 }) },
-  { id: 'glass', name: 'Glass Cannon', desc: 'The breath charges twice as fast, but there is no Kaiju Rage', apply: (lv) => ({ breath: lv.breath * 2, rageCrystals: 1e9 }) },
-  { id: 'night', name: 'Night Run', desc: 'The whole run after dark', apply: () => ({ time: 0.7 }) },
-  { id: 'tight', name: 'Tight Squeeze', desc: 'Tighter gaps and tougher bosses', apply: (lv) => ({ tight: lv.tight + 1 }) },
-  { id: 'fever', name: 'Crystal Fever', desc: 'Kaiju Rage fills twice as fast', apply: (lv) => ({ rageCrystals: Math.round(lv.rageCrystals / 2) }) },
-];
-
-/** The challenge for a day: { day, base, level, monster, mod, seed }. level is a copy of the base level with the modifier applied. */
+/** The challenge for a day: { day, base (the level of its first world), monster, power, seed }. */
 export function dailyFor(day) {
-  const levels = LEVELS.filter((lv) => !lv.since || lv.since <= day); // a new level joins from its `since` day
-  const base = levels[day % levels.length];
-  // every monster in turn (the level turns every 3 days, the modifier every 5); a new monster joins from its `since` day
+  const worlds = LEVELS.filter((lv) => lv.stars <= 2 && (!lv.since || lv.since <= day)); // the hardest worlds come later in the run
+  // every monster in turn; a new monster joins from its `since` day
   const pool = MONSTERS.filter((m) => !m.since || m.since <= day);
   const monster = pool[(day + 2) % pool.length];
-  const mod = MODS[(day * 3 + 2) % MODS.length];
-  const level = { ...base, ...mod.apply(base), field: 'daily', short: 'Daily', daily: true };
-  return { day, base, level, monster, mod, seed: Math.imul(day, 2654435761) >>> 0 };
+  const powers = POWERS.filter((p) => p.id !== monster.trait);
+  return { day, base: worlds[day % worlds.length], monster, power: powers[(day * 7 + 3) % powers.length], seed: Math.imul(day, 2654435761) >>> 0 };
 }

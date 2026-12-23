@@ -103,8 +103,11 @@ const shuffle = (a, r) => {
 };
 
 export class WildRun {
-  /** opts: { seed, runs (lifetime runs before this one), level (Kaiju Level), trait (the monster's own ability), world (tests: start here), giant (the week's Colossus: a boss id) } */
-  constructor({ seed, runs = 0, level = 1, trait = null, world = 0, giant = null }) {
+  /** opts: { seed, runs (lifetime runs before this one), level (Kaiju Level), trait (the monster's own ability), world (tests: start here), giant (the week's Colossus: a boss id),
+   * daily (the Daily Challenge: { power } everyone starts with; every power is open, whatever the level) } */
+  constructor({ seed, runs = 0, level = 1, trait = null, world = 0, giant = null, daily = null }) {
+    if (daily) { runs = WILD.desertRuns; level = 99; }
+    this.daily = daily;
     this.seed = seed >>> 0;
     this.giant = giant;
     this.kaijuLevel = level;
@@ -112,7 +115,7 @@ export class WildRun {
     this.newcomer = runs === 0;
     this.hearts = WILD.hearts;
     this.hits = 0;
-    this.powers = []; // ids, in the order they were taken
+    this.powers = daily ? [daily.power] : []; // ids, in the order they were taken
     this.choices = 0; // choices made
     this.worlds = [world || startWorld(seed, runs)]; // worlds entered, in order
     this.stages = this.stagesFor(this.worlds[0]); // the stage list the game runs through; every choice of a world adds to it
@@ -144,7 +147,7 @@ export class WildRun {
   /** The level settings for the world the run is in: that world's own, with the Wild Run's faster breath and Rage. */
   level() {
     const base = LEVELS[this.world - 1];
-    return { ...base, field: 'wk', short: 'Wild Run', world: base.short, mode: 'wild', stages: this.stages,
+    return { ...base, field: this.daily ? 'daily' : 'wk', short: this.daily ? 'Daily' : 'Wild Run', world: base.short, mode: 'wild', stages: this.stages,
       breath: Math.max(0.9, base.breath), bossCharge: WILD.bossCharge, rageCrystals: Math.round(base.rageCrystals * WILD.rageShare) };
   }
 
