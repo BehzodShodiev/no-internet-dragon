@@ -9,8 +9,8 @@ Approved by the owner on 2026-12-22 ("make the game 10x better so that players w
 | Step | Content | Status |
 | --- | --- | --- |
 | W0 | In sync with GitHub and the live page; baselines; the clumsy autopilot calibrated on today's Desert | Done (2026-12-22) |
-| W1 | Phase 1, the Wild Run | Built, all checks pass; **not published yet** (the live page is still v59). Resume at "W1, what is left" below |
-| W1 checkpoint | The owner plays the Wild Run at the link before W2 starts | Not started |
+| W1 | Phase 1, the Wild Run | Published as v60 on 2026-12-23 (version `1798046263-f22e`) |
+| W1 checkpoint | The owner plays the Wild Run at the link before W2 starts | **Waiting for the owner.** Then look at `scores` with `db_list`: only the expected fields of the owner's row (`wk`, `wild`, `progress` and what is always written with them) may have changed |
 | W2 | Phase 2, the week (Colossus, flags, week card, Daily under Wild Run rules, "Since you last played") | Not started |
 | W3 | Phase 3, relaunch and measuring | Not started |
 
@@ -24,12 +24,8 @@ Approved by the owner on 2026-12-22 ("make the game 10x better so that players w
 - W1, checks (2026-12-22): `clumsy.mjs --mode wild --gate` with 16 new players of 4 runs: median run 143 s, 100% reach the first choice, 86% the first boss, 81% a second world, and every player beats a boss (v59: 21 s, 1% meet one). `botmatrix.mjs --modes wild`: 32 of 32 to world 8 with no heart lost (every monster, 2D and 3D, half of them with Turbo and always the hardest world).
 - W1, Giant Slayer adds one hit instead of doubling: with the Hydra's double breath it downed bosses in one breath.
 - W1, an older bug fixed on the way: the BOSS INCOMING and PHASE 2 banners took on the style of the round "!" warnings (both had the class `warn`) and showed cut off in the top left corner. The warnings' rules are now scoped to `#warnings`.
-- **W1, what is left** (stopped here on 2026-12-22 at the owner's request; nothing is published):
-  1. `npm run test:perf -- --save docs/perf/v60.json --baseline docs/perf/v58.json`, alone on the machine (about 20 minutes). It was stopped after the first scene (which passed), so there is no v60 baseline yet. Compare key scenes back to back with v59 (commit `d7d6fd0` in a separate worktree), because the Silent power plan makes old baselines read slower. Done so far that way: `desert-noon-3d`, `city-boss-3d`, `run-start` and `title-idle` equal v59, measured before the stall fixes below.
-  2. `npm run artifact` (last built before the stall fixes: 389.1 KB gzip).
-  3. Check that the live version is still `1797333892-4d48`, then publish `dist-single/artifact.html` as `index.html` as described in `CLAUDE.md`, label "v60 Wild Run".
-  4. Update this table, commit, push.
-  5. Stop for the owner's checkpoint. After the owner has played, look at `scores` with `db_list`: only the expected fields of that row may have changed.
+- W1, published (2026-12-23): the live file is byte for byte the built one (sha256 `2cad05e3…`, 389.9 KB gzip), the database declaration carried over, and all 15 rows in `scores` were identical before and after. `wildtest` also passed on the built page itself.
+- W1, smoothness (baseline `docs/perf/v60.json`, 33 scenes, Silent power plan): p95 at most 7.2 ms everywhere; the median load is 6.4 s (v58: 7.2 s); all three Wild Run scenes pass. The strict gate still exits with 1: 7 of 33 scenes had an isolated frame over 50 ms (v58: 10 of 20). Those frames contain next to no work of the game's (update under 1.5 ms, no new programs), and the two harbor scenes had none over 50 ms when run again.
 - W1, checks on the final code (2026-12-22): `wildtest`, `datatest`, `missiontest`, `audiocheck`, `menus` pass; `botmatrix --modes wild` 32 of 32 with no heart lost. The classic matrix (224 of 224, no deaths), `hitcheck`, `hdparity` and the clumsy gate passed before the stall fixes, which touch sound, loading and the cards but no rules, speeds or hitboxes.
 - W1, stalls found by the new `wild-3d`, `wild-2d` and `wild-phone` scenes of `tools/perf.mjs` and removed (on the owner's laptop, Silent power plan): 270 to 360 ms when the first cards with worlds came up (Chrome compiled a shader of its own for the radial gradient of the little sun: it is a round box now); 50 ms when a world was taken (a convolver being handed its impulse: `Audio.prepare` makes the offered worlds' echoes while the cards slide in); and, in every mode and in v59 too, 50 ms at the first sliver of Rage and 70 ms at the first full breath (`HUD.warm` runs one of each pop-up, banner, glow and card under the loading screen while the shaders compile, at no cost in loading time). How to find such a thing: record a Chrome trace with the categories `gpu`, `gpu.dawn` and `disabled-by-default-gpu.dawn`; each `CreatePipelineAsyncEvent` inside a long `DoEndRasterCHROMIUM` names the CSS effect in its label.
 - W1, another older glitch fixed: for a moment after loading the title showed the prewarm's jumble of every object in the game. The loading screen now stays until the title has been drawn twice (`covered` in `Game.js`).
