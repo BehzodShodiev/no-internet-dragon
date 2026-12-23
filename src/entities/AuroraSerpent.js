@@ -160,7 +160,9 @@ export class AuroraSerpent extends BossBase {
     this._pose(time, 0);
   }
 
-  _fightPose(dt, time) {
+  _fightPose(dt, time, ctx) {
+    this.hx = ctx.home.x + 1.5; // (the view may change mid-fight)
+    this.hy = ctx.home.y - 0.6;
     // the beam: the head comes down to the track while it is aimed and held
     const breathing = !!this.beam || this.queue.some((s) => s.kind === 'beam' && s.t < WARN_TIME);
     const want = breathing ? BEAM_Y - (this.hy + MOUTH.y * S) : 0;

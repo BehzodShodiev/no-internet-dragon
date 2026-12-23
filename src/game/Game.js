@@ -225,7 +225,9 @@ export class Game {
     this._scr = { x: 0, y: 0, behind: false };
     this._warnList = Array.from({ length: 8 }, () => ({ x: 0, y: 0, kind: 'low' }));
     this._warns = [];
-    this._homes = { wide: { x: 15.5, y: 4.6 }, tall: { x: 9, y: 5.4 } };
+    // where a boss hovers: near enough for the side view to show it, and well down the road in 3D, which leaves more time to react
+    this._homes = { wide: { x: 15.5, y: 4.6 }, tall: { x: 9, y: 5.4 }, wide3d: { x: 23, y: 5 }, tall3d: { x: 20, y: 5.4 } };
+    this._home = { x: 0, y: 0 };
     this._dst = { speed: 0, grounded: true, vy: 0, ducking: false, running: false, dead: false, roar: 0, breath: 0, bite: 0, glide: false };
     this._rigOpts = { aspect: 1, dragonY: 0, speed: 0, rage: 0, dead: 0, boss: 0 };
     this._crystalOpts = { magnet: 0, onPick: (c) => this._pickCrystal(c), onMiss: () => this._missCrystal() };
@@ -2816,7 +2818,11 @@ export class Game {
   }
 
   _bossHome() {
-    return this.renderer.aspect < 1 ? this._homes.tall : this._homes.wide;
+    const tall = this.renderer.aspect < 1, H = this._homes, b = this.rig.blend, h = this._home;
+    const flat = tall ? H.tall : H.wide, deep = tall ? H.tall3d : H.wide3d;
+    h.x = flat.x + (deep.x - flat.x) * b;
+    h.y = flat.y + (deep.y - flat.y) * b;
+    return h;
   }
 
   _updateBoss(dt) {
