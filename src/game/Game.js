@@ -26,6 +26,8 @@ import { ACHIEVEMENTS, checkTrophies, grant, closestTrophy, trophyProgress } fro
 import { dailyFor, dayId } from './Daily.js';
 import { MODES, worldLevel, timeBonus } from './Modes.js';
 import { WildRun, WILD, POW, POWER, POWERS } from './WildRun.js';
+import { WEEK, colossus, giantOf, payColossus, stampDay, stamps, nextMark, nextDay, newsSince, flagsFor } from './Week.js';
+import { Flags } from '../entities/Flags.js';
 import { SKINS } from '../entities/Skins.js';
 import { MONSTERS } from '../entities/Monsters.js';
 import { Progress, kaijuLevel, LEVEL_CRYSTALS } from './Progress.js';
@@ -294,6 +296,8 @@ export class Game {
     this.remind = ''; // what the next obstacle of that kind should prompt again (see _hurt)
     this.runT = 0; // seconds of play
     this.runDay = today(); // the day (and so the week) its score counts for
+    this.dealt = 0; // damage to the week's Colossus
+    this.flags?.clear();
     this.airJumps = 1; // the Hydra's WING FLAP
     this.sandLeft = 1; // the Dune Golem's SANDFORM: one per stage
     this.sandSaves = 0;
@@ -678,6 +682,9 @@ export class Game {
     const m = this.modeRun;
     if (!m) return;
     if (this.wild) {
+      // a flag for each colleague's best run of the week, where it ended
+      const b = this.board;
+      this.flags.set(flagsFor(b.weeks, weekOf(), b.me).map((f) => ({ at: f.at, name: b.name(f.id) })), this.renderer.renderer);
       if (isNewcomer(this, store)) {
         this.lesson = { wait: null, acts: {}, boss: false };
         this.pendingBanner = null; // the first prompt goes where the banner would be
@@ -723,7 +730,7 @@ export class Game {
   /** A fresh Wild Run for a seed, and the level settings of the world it starts in. */
   _newWild(seed) {
     const st = this.progress.stats;
-    this.wild = new WildRun({ seed, runs: st.runs || 0, level: kaijuLevel(st.xp || 0).level, trait: this.monster.trait, world: this.wildStart });
+    this.wild = new WildRun({ seed, runs: st.runs || 0, level: kaijuLevel(st.xp || 0).level, trait: this.monster.trait, world: this.wildStart, giant: this.wildGiant || giantOf(weekOf()).id });
     this.level = this.wild.level();
     this.stages.setLevel(this.level);
   }
@@ -962,6 +969,7 @@ export class Game {
     this.debris = new Debris(scene, tex);
     this.blasts = new Blasts(scene, this.tex.noise);
     this.supply = new SupplyDrops(scene);
+    this.flags = new Flags(scene); // colleagues' best runs of the week
     this.magnetT = 0;
     // volcano plumes and eruptions are drawn by Blasts (one instanced draw)
     this.volcano.onPuff = (x, y, z, r, life, rise, heat) => this.blasts.puff(x, y, z, r, life, rise, heat);
@@ -1878,6 +1886,8 @@ export class Game {
     if (this.wild) this.progress.add('wildRuns');
     this.progress.add('playS', Math.round(this.runT));
     this.progress.playedOn(this.runDay);
+    const day = stampDay(this.progress.stats, this.runDay);
+    this.weekRun = { dealt: this.dealt, lines: day.paid ? [`Day ${day.days} of your week: +${day.paid} crystals`] : [] };
     this.progress.max('bestScore', s);
     if (!this.daily && !this.modeRun) this.progress.max(`bestL${this.level.id}`, s);
     this._payXP(s);
@@ -1890,7 +1900,10 @@ export class Game {
     }).filter((a) => !a.reward); // a monster's own trophy is announced by its reveal
     if (!this.sim) {
       this.progress.save();
-      this.board.syncProgress(this.progress.toJSON());
+      // (the flag stands where the best Wild Run of the week ended: asked before this score is posted)
+      const best = this.wild && !this.daily && s > this.board.myBest('wk') ? Math.floor(this.dist) : 0;
+      const week = weekOf(this.runDay);
+      this.board.syncProgress(this.progress.toJSON(), { week, damage: this.dealt, hp: colossus(this.board.weeks.values(), week).hp, best });
     }
     if (unlocked.length) {
       const m = unlocked[0];
@@ -2065,6 +2078,52 @@ export class Game {
     return p;
   }
 
+  // ------------------------------------------------------------------ the week (game/Week.js)
+  /** Pays the Colossus's rewards that you took part in, once each, and says so. */
+  _payWeek() {
+    const b = this.board;
+    if (this.sim || !b.weeksReady || !b.mineRead || b.readOnly || (this.state !== 'title' && this.state !== 'over' && this.state !== 'dying')) return;
+    const raws = [...b.weeks.values()];
+    const { last, now } = payColossus(this.progress.stats, b.weeks.get(b.me), raws, weekOf());
+    if (!last && !now) return;
+    this.progress.save();
+    b.syncProgress(this.progress.toJSON());
+    this._refreshShop();
+    const lines = [];
+    if (last) lines.push(`Last week's Colossus: +${last} crystals`);
+    if (now) lines.push(`The Colossus is ${Math.round(100 * WEEK.marks[colossus(raws, weekOf()).marks - 1])}% down: +${now} crystals`);
+    if (this.state === 'title') this.hud.toast(lines.join(' · '), 4200, 1);
+    else this.weekRun?.lines.push(...lines);
+  }
+
+  /** The Colossus, the week card and the news since the last visit, on the title and after a run. */
+  _renderWeek() {
+    if (this.state === 'running' || this.state === 'choice' || this.state === 'paused') return; // (neither screen is up)
+    const b = this.board, week = weekOf(), over = this.state === 'over' || this.state === 'dying';
+    const c = b.weeksReady ? colossus(b.weeks.values(), week) : null;
+    const card = stamps(this.progress.stats, week);
+    if (c) {
+      let before = null;
+      try { before = JSON.parse(store.get('dragon.seen', 'null')); } catch { /* as on a first visit */ }
+      const { news, seen } = newsSince(before, { week, rows: b.rows('wk'), me: b.me, mine: b.myBest('wk'), share: c.share });
+      if (this.weekNews === undefined) this.weekNews = news; // this visit's news stay until a run is played
+      if (!this.sim) store.set('dragon.seen', JSON.stringify(seen));
+    }
+    if (over) this.weekNews = null;
+    this.hud.setWeek({ c, next: c && nextMark(c), card, today: (today() + 3) % 7, day: nextDay(card.filter(Boolean).length), news: this._weekNews(), run: over ? this.weekRun : null });
+  }
+
+  _weekNews() {
+    const n = this.weekNews, b = this.board;
+    if (!n) return '';
+    if (n.week) return 'A new week: a fresh Colossus, an empty board and a new card.';
+    const out = [];
+    const who = n.passed.map((id) => b.name(id));
+    if (who.length) out.push(`${who.length > 2 ? `${who[0]} and ${who.length - 1} others` : who.join(' and ')} passed you.`);
+    if (n.to - n.from >= 0.01) out.push(`The Colossus went from ${Math.floor(100 * n.from)}% to ${Math.floor(100 * n.to)}% down.`);
+    return out.join(' ');
+  }
+
   // ------------------------------------------------------------------ leaderboard
   _onBoard() {
     const b = this.board;
@@ -2092,6 +2151,8 @@ export class Game {
       this.hud.renderMonsters(this.progress, this.monster.id, b.isOwner);
     }
     this._renderDaily();
+    this._payWeek();
+    this._renderWeek();
     this.hud.setNewcomer(this.state !== 'over' && this.state !== 'dying' && isNewcomer(this, store));
     if (this.daily || this.modeRun) {
       const db = this.daily ? this._dailyBest() : this._modeBest(this.modeRun);
@@ -2231,6 +2292,7 @@ export class Game {
     o.dead = true;
     this.smashHit = true;
     this.smashes++;
+    this.dealt += WEEK.smash;
     this.progress.add('smashes');
     this.crystals.release(o.uid); // crystals over it fly to you instead of breaking the chain
     // mastery: last-instant timing, smashes in quick succession, biting a flyer out of the air
@@ -2777,6 +2839,7 @@ export class Game {
       }
     }
     if (!points) return; // broken by a hit: nothing earned
+    this.dealt += WEEK.smash;
     const pts = this._pts(points);
     this.score += pts;
     this.tally.burn += pts;
@@ -2834,8 +2897,13 @@ export class Game {
         this.boss = this._nextBoss();
         this.bossStartT = this.time;
         this.bossHurt = false;
-        this.boss.start((this.wild ? this.wild.cycle : this.bossesDowned) + (this.level.tight ? 1 : 0), this._bossHome(), mulberry32(hash32(this.seed, 1000 + this.bossesSeen)), { move: this.level.bossMove, hp: this.wild?.bossHp });
+        this.boss.start((this.wild ? this.wild.cycle : this.bossesDowned) + (this.level.tight ? 1 : 0), this._bossHome(), mulberry32(hash32(this.seed, 1000 + this.bossesSeen)), this.stages.current.colossus ? { move: this.level.bossMove, hp: 1e6, visit: WEEK.visitTime } : { move: this.level.bossMove, hp: this.wild?.bossHp });
         this.bossesSeen++;
+        if (this.boss.visit) {
+          this.visitFrom = this.dealt;
+          this.hud.banner("THE WEEK'S COLOSSUS", this._giantName(), 'warn');
+          this.hud.toast(`It stays for ${WEEK.visitTime} seconds. Every hit counts ${WEEK.visitK} times.`, 3600, 1);
+        }
         if (this.boss.id === 'dreadnought') this._tip('dreadnought', this.coarseMQ.matches
           ? 'The Dreadnought! Jump its shockwaves, duck its laser, and tap the claw as it rams you to PARRY.'
           : 'The Dreadnought! Jump its shockwaves, duck its laser, and SMASH (→) as it rams you to PARRY.');
@@ -2856,8 +2924,29 @@ export class Game {
     ctx.yaw = 0.85 * this.rig.blend;
     this.boss.update(dt, this.time, ctx);
     const b = this.boss;
-    if (b.active && b.state === 'fight') this.hud.setBoss(b.title(this.level.id, this.bossesDowned + 1), b.hp, b.maxHp);
+    if (b.leaving) {
+      b.leaving = false;
+      this._colossusLeaves();
+    }
+    if (b.visit && b.state === 'fight') this.hud.setBoss(this._giantName(), Math.max(0, Math.ceil((b.visit - b.t) / 2)), Math.ceil(b.visit / 2)); // (its bar is the time left)
+    else if (b.active && b.state === 'fight') this.hud.setBoss(b.title(this.level.id, this.bossesDowned + 1), b.hp, b.maxHp);
     else if (b.state !== 'dying') this.hud.setBoss('', -1, 0);
+  }
+
+  _giantName() {
+    return giantOf(weekOf()).name;
+  }
+
+  /** The Colossus's visit is over: you stood your ground, which pays like a boss, and it takes the damage with it. */
+  _colossusLeaves() {
+    const pts = this._pts(CFG.bossPoints), took = this.dealt - this.visitFrom;
+    this.score += pts;
+    this.tally.boss += pts;
+    this._popup(`+${pts}`, 2, 3.6, 'big');
+    this.hud.setBoss('', 0, 1);
+    this.hud.banner('IT RETREATS', took ? `${took} DAMAGE` : 'UNTIL NEXT TIME', 'clear');
+    this.audio.music?.stinger('clear');
+    this._roar(1.6, 0.9);
   }
 
   /** source: 'breath' or 'reflect' (its own missile, batted back); n: hit points it takes off. */
@@ -2865,7 +2954,10 @@ export class Game {
     const boss = this.boss;
     if (source === 'breath') this.bossHitThisBreath = true;
     if (this.has('slayer')) n += POW.slayer; // (one more, not double: the Hydra's breath already hits twice as hard)
+    const was = boss.hp;
     const dead = boss.hit(n);
+    const dmg = WEEK.boss * (boss.visit ? WEEK.visitK : 1) * (was - boss.hp);
+    this.dealt += dmg;
     this._blast(boss.x - 1, boss.y, 0.8);
     if (!dead && boss.phaseUp) {
       // half health: phase 2, with its level's move
@@ -2874,6 +2966,10 @@ export class Game {
       this.hud.banner('PHASE 2', p.title, 'warn');
       this.audio.alarm();
       this._tip('phase2-' + boss.move, p.tip);
+      return;
+    }
+    if (boss.visit) {
+      this._popup(`−${dmg}`, boss.x - 2, boss.y + 1.6, 'big');
       return;
     }
     if (!dead) {
@@ -3524,6 +3620,11 @@ export class Game {
         this.dust.emit(o.x + o.width * 0.45, 0.25, o.group.position.z + (Math.random() - 0.5) * 1.2, 2 + Math.random() * 3, 0.6 + Math.random(), (Math.random() - 0.5),
           0.8 + Math.random() * 0.5, 0.5, 1.9, ash ? 0.3 : earth ? 0.36 : snowy ? 0.85 : 0.62, ash ? 0.24 : earth ? 0.3 : snowy ? 0.9 : 0.54, ash ? 0.22 : earth ? 0.2 : snowy ? 0.98 : 0.42, 0.5, 2, 0.2, 1);
       }
+    }
+    const flag = this.flags.update(this.dist, 1 / CFG.scoreRate, this.rig.blend, this.time);
+    if (flag && this.state === 'running') {
+      this._popup(`PAST ${flag.name.split(' ')[0].toUpperCase()}!`, 1.5, 4.4, 'close');
+      this.audio.passed();
     }
     // supply drops: run through a crate, smash it or burn it to open it
     this.supply.update(dt, this.speed * (this.state === 'over' ? 0 : 1), this.state === 'running', this.obstacles.active, this.time);

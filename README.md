@@ -56,6 +56,13 @@ The game needs a browser with WebGL 2 (any current Chrome, Edge, Firefox or Safa
 
 **Kaiju Bootcamp.** A guided stretch on the Desert, from Settings (Play Bootcamp): a cactus, a pair, a pterodactyl to duck, a high one to run under, a watchtower to smash, a crystal arc and a cluster to burn with a full breath, one at a time. As each comes close, time slows and a big prompt says what to press, until you do it (or 3 seconds pass). A mistake doesn't end the run: the obstacle breaks with "Again!" and comes back once. Then "BOOTCAMP COMPLETE" and the real level starts from zero: nothing scored, collected or smashed in Bootcamp counts or is posted (`src/game/Bootcamp.js`).
 
+**The week** (`src/game/Week.js` holds the rules; everything starts again on Monday, 00:00 UTC). On the title and after every run:
+
+- **The Colossus**: one giant boss a week that all colleagues wear down together. Everything you smash or burn takes 1 off its health and every hit on a boss 5. At 25, 50, 75 and 100% everyone who took part gets the same reward (40, 60, 80 and 120 crystals), also if they only come back the week after. Its health is last week's damage and 15% more. In the third world of a Wild Run it comes in person: for 30 seconds every hit on it counts five times, then it retreats.
+- **The week card**: a stamp for every day you play, and 20, 30, 50 and 100 crystals at 1, 2, 3 and 5 days. A missed day costs nothing.
+- **Flags** (`src/entities/Flags.js`): a flag with a colleague's name stands where their best Wild Run of the week ended; at most 8 in a run.
+- **Since your last visit**: who passed you on the week's board, and how far the Colossus came.
+
 **World Tour and Boss Rush** (`src/game/Modes.js`, under Classic runs, each with its own board tab). **World Tour** now covers all seven worlds in order. Each ends with a signature fight (gunship, Dreadnought, wild Storm Wing, Ironhorn, Aurora Serpent, Tidewarden and Lanternmaw). The tour loops faster after Lantern Hollow. Existing Tour records stay on the same board. The world changes in a flash of dust during the Crystal Rush after each boss, and the pace, rules and bosses become that world's. **Boss Rush** is every boss back to back (Desert gunship, Dreadnought, City gunship, Inferno gunship, wild Storm Wing, the Ironhorn, the Aurora Serpent, Tidewarden and Lanternmaw, then round again, each tougher than the last), each in its own world, with the Crystal Rush between them and the breath full for every fight; a boss downed in under a minute earns a time bonus of 20 points a second left (times the multiplier).
 
 **Daily Challenge.** The DAILY card on the title plays today's challenge: one seeded run a day for the whole company (days change at 00:00 UTC). The day picks the level, a featured monster (locked ones too, for that day) and a modifier: **Turbo** (15% faster), **Glass Cannon** (breath charges twice as fast, no Kaiju Rage), **Night Run**, **Tight Squeeze** (tighter gaps, tougher bosses) or **Crystal Fever** (Rage fills twice as fast). Everyone gets the same seed and as many attempts as they like; the best counts on the **Daily** tab of the leaderboard, which only shows today's scores. Picking a level or going back to the menu returns to your own level and monster. Playing on 7 days earns the Daily Habit trophy (`src/game/Daily.js`).
@@ -217,6 +224,7 @@ src/
   main.js                 entry: font, WebGL check, service worker
   game/Game.js            state machine, physics, scoring, combos, rage, boss flow, main loop
   game/WildRun.js         the Wild Run's rules: worlds, hearts, the 16 powers, the cards
+  game/Week.js            the week's rules: the Colossus, the week card, flags, news
   game/Modes.js           the modes: Wild Run, World Tour, Boss Rush
   game/Stages.js          the seven levels and their stage loops
   game/Patterns.js        pacing director (tempo phases, crescendo) and each stage's set pieces
@@ -240,6 +248,7 @@ src/
   entities/Boss.js        the gunship boss (Gunship extends BossBase)
   entities/Dreadnought.js Night City's ground boss: a land battleship with a ram blade, cannon, missile racks and a nose laser
   entities/StormBoss.js  the Volcano's second boss: a wild Storm Wing (bolts, sonic booms, a dive to parry)
+  entities/Flags.js      flags with names where colleagues' best runs of the week ended
   entities/Skins.js       the Kaiju's twelve skins and the Rex's two looks, with their builds
   entities/Voxel.js       voxeliser: rebuilds a skinned model from cubes (the Rex's Pixel look)
   entities/Monsters.js    the monster roster and unlock goals

@@ -12,6 +12,8 @@ const mock = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.ur
 const { url, close } = await serve(A.url);
 const s = await Session.launch({ w: 960, h: 540 });
 await s.send('Page.addScriptToEvaluateOnNewDocument', { source: mock });
+// ?wipe: a browser that never played (emptied as the new page starts: the old one saves its progress as it closes)
+await s.send('Page.addScriptToEvaluateOnNewDocument', { source: "if (new URLSearchParams(location.search).get('wipe')) localStorage.clear();" });
 
 let fails = 0;
 const check = (name, ok, detail = '') => {
@@ -213,6 +215,56 @@ const mg = await s.evaluate(`(() => { const P = window.__game.progress.construct
 check('an old save loads unchanged', mg.old.stats.crystals === 640 && mg.old.stats.gunships === 2 && mg.old.stats.runs === 9 && mg.old.stats.xp === 250 && mg.old.stats.bestL1 === 3000 && mg.old.spent === 300 && mg.old.owned.join() === 'midnight', JSON.stringify(mg.old));
 check('Kaiju Level 2 brought its 100 crystals', mg.balance === 640 + 100 - 300, String(mg.balance));
 check('two devices merge: the first day, the last day, the larger counts', mg.first === -9 && mg.a.days === 2 && mg.a.lastDay === dday - 2 && mg.a.hits === 7 && mg.a.worlds === 5, JSON.stringify([mg.first, mg.a.days, mg.a.hits, mg.a.worlds]));
+
+// 10. the week: a run adds its damage to your own row in the write that carries progress, and touches nothing else;
+// rewards are paid once; a failed read or write loses nothing; a view-only viewer writes and earns nothing
+const ran = (o) => s.evaluate(`(async () => { const g = window.__game, b = g.board; window.__mockWrites.length = 0;
+  b.syncProgress(g.progress.toJSON(), ${JSON.stringify(o)}); await b._writing; return JSON.stringify(window.__mockWrites); })()`).then(JSON.parse);
+const gate = async () => { for (let i = 0; i < 40 && !(await s.evaluate('window.__game.board.weeksReady')); i++) await sleep(100); };
+await open({ mockmine: '1', wipe: '1' });
+await gate();
+const seen = await s.evaluate("(() => { const g = window.__game; return JSON.stringify({ share: document.querySelector('#week-boss .wk-head span')?.textContent, bonus: g.progress.stats.bonus, writes: window.__mockWrites.length }); })()").then(JSON.parse);
+check('the Colossus shows what colleagues did; looking at it pays and writes nothing', seen.share === '63% down' && seen.bonus === 0 && seen.writes === 0, JSON.stringify(seen));
+const purse = () => s.evaluate('JSON.stringify([window.__game.progress.stats.crystals, window.__game.progress.balance])').then(JSON.parse);
+const purse0 = await purse();
+let w10 = await ran({ week, damage: 45, hp: 1500, best: 700 });
+check("a run's damage goes out with progress, in one update", w10.length === 1 && w10[0].op === 'update' && names(w10[0].body) === 'progress,week' && JSON.stringify(w10[0].body.week) === JSON.stringify({ w: week, d: 45, h: 1500, pd: 0, ph: 0, f: 700 }), JSON.stringify(w10.map((x) => [x.op, x.body.week])));
+r = await row();
+check('and keeps every other field', r.best === 500 && r.l3 === 900 && r.l2 === 0 && r.at === 1 && r.progress.stats.crystals === 42, JSON.stringify(r));
+w10 = await ran({ week, damage: 5, hp: 1500, best: 0 });
+check('the next run adds to it', w10.length === 1 && w10[0].body.week.d === 50 && w10[0].body.week.f === 700);
+w10 = await ran({ week, damage: 0, hp: 1500, best: 0 });
+check('a run without a hit leaves it alone', w10.length === 1 && names(w10[0].body) === 'progress');
+// (the title pays by itself as soon as it sees your damage; asking again must pay nothing more)
+await s.evaluate('(async () => { const g = window.__game; g._payWeek(); g._payWeek(); await g.board._writing; return 1; })()');
+const purse1 = await purse(), paid = await s.evaluate('window.__game.progress.stats.bonus');
+r = await row();
+check('taking part pays 25% and 50% once, apart from the crystals collected', paid === 100 && purse1[0] === purse0[0] && purse1[1] === purse0[1] + 100, JSON.stringify([paid, purse0, purse1]));
+check('the payment reaches the row, for your other devices', r.progress.stats.bonus === 100 && r.progress.stats.cc === week * 10 + 2 && r.week.d === 50, JSON.stringify([r.progress.stats.bonus, r.progress.stats.cc]));
+await s.evaluate("(() => { const b = window.__game.board, real = b._write.bind(b); b._write = async (f) => { b._write = real; if (typeof f === 'function') f(); throw { code: 'unavailable' }; }; return 1; })()");
+w10 = await ran({ week, damage: 30, hp: 1500, best: 0 });
+check('a failed write writes nothing', w10.length === 0);
+w10 = await ran({ week, damage: 0, hp: 1500, best: 0 });
+check('and the next one carries it', w10.length === 1 && w10[0].body.week?.d === 80, JSON.stringify(w10.map((x) => x.body.week)));
+w10 = await ran({ week: week + 1, damage: 7, hp: 1700, best: 90 });
+check('a new week starts at zero and keeps the last one for its rewards', JSON.stringify(w10[0].body.week) === JSON.stringify({ w: week + 1, d: 7, h: 1700, pd: 80, ph: 1500, f: 90 }), JSON.stringify(w10[0]?.body.week));
+w10 = await ran({ week, damage: 7, hp: 1500, best: 90 });
+check('and an older week never comes back', w10.length === 1 && !('week' in w10[0].body));
+await open({ mockmine: '1', mockfail: 'get' });
+w10 = await ran({ week, damage: 45, hp: 1500, best: 700 });
+r = await row();
+check('nothing is written while your row cannot be read', w10.length === 0 && r.best === 500 && !r.week && r.progress.stats.crystals === 42);
+await open({ wipe: '1' });
+await gate();
+w10 = await ran({ week, damage: 45, hp: 1500, best: 700 });
+r = await row();
+check("a new player's row is created with it", w10.length === 1 && w10[0].op === 'set' && r.week.d === 45 && r.best === 0);
+await open({ mockro: '1', wipe: '1' });
+await gate();
+w10 = await ran({ week, damage: 45, hp: 1500, best: 700 });
+await s.evaluate('window.__game._payWeek()');
+const ro10 = await s.evaluate("(() => { const g = window.__game; return JSON.stringify({ search: location.search, bonus: g.progress.stats.bonus, readOnly: g.board.readOnly, week: g.board.weeks.get('u_me') || null }); })()").then(JSON.parse);
+check('a view-only viewer writes and earns nothing', w10.length === 0 && ro10.bonus === 0 && ro10.week === null, JSON.stringify([w10.map((x) => x.op), ro10]));
 
 await s.close();
 await close();

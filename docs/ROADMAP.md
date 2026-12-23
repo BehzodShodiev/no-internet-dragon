@@ -10,8 +10,8 @@ Approved by the owner on 2026-12-22 ("make the game 10x better so that players w
 | --- | --- | --- |
 | W0 | In sync with GitHub and the live page; baselines; the clumsy autopilot calibrated on today's Desert | Done (2026-12-22) |
 | W1 | Phase 1, the Wild Run | Published as v60 on 2026-12-23 (version `1798046263-f22e`) |
-| W1 checkpoint | The owner plays the Wild Run at the link before W2 starts | **Waiting for the owner.** Then look at `scores` with `db_list`: only the expected fields of the owner's row (`wk`, `wild`, `progress` and what is always written with them) may have changed |
-| W2 | Phase 2, the week (Colossus, flags, week card, Daily under Wild Run rules, "Since you last played") | Not started |
+| W1 checkpoint | The owner plays the Wild Run at the link before W2 starts | Done (2026-12-23): "continue with the weekly part", and "the boss is too close when playing 3d", fixed and live as v61 (version `1798048508-a65e`) |
+| W2 | Phase 2, the week (Colossus, flags, week card, Daily under Wild Run rules, "Since you last played") | **In progress, not live yet.** Built: the Colossus and its visit, flags, week card, news. Still to do: see "W2, what is left" below |
 | W3 | Phase 3, relaunch and measuring | Not started |
 
 ### Working notes
@@ -31,6 +31,10 @@ Approved by the owner on 2026-12-22 ("make the game 10x better so that players w
 - W1, another older glitch fixed: for a moment after loading the title showed the prewarm's jumble of every object in the game. The loading screen now stays until the title has been drawn twice (`covered` in `Game.js`).
 - W1, added: in a player's first ten runs, a heart lost to something to smash or duck brings that prompt back at the next one like it (7 of 12 players had never smashed anything).
 - The `daily` and `wk` boards store the period x 1e6 + score, so `encode` caps the score at 999,999 (more would read as another day's or week's).
+- v61 (2026-12-23): bosses stand at x 23 (upright phones: 20) in 3D instead of 15.5 and 9 (`_homes` in `Game.js`, blended with the view), so a missile takes about 1.2 s to arrive instead of 0.4 to 0.7. Checks on that build: 3D matrix 112 of 112 with no deaths, Wild Run matrix 32 of 32 with no heart lost; all 15 rows in `scores` identical before and after.
+- W2, where things are: rules in `src/game/Week.js` (all numbers in `WEEK`; its header says what is stored where), tests in `tools/weektest.mjs` and section 10 of `datatest.mjs`. `Leaderboard.syncProgress(progress, run)` adds a run's damage to the player's own `week` object in the write that carries `progress`; the Colossus's health and damage are summed from everyone's rows (`board.weeks`), because a player can only write their own row. `Game.js`: `_payWeek`, `_renderWeek`, `_colossusLeaves`; `HUD.setWeek`; flags in `src/entities/Flags.js`.
+- W2, choices made: things burned count like things smashed (7 of 12 players had never smashed anything); each hit point taken off a boss counts 5, on the Colossus itself 25; the crystals of the week's rewards are a stat of their own (`bonus`), so they can be spent but do not count towards a monster's goal; rewards for last week's Colossus are paid on the first visit of the next week, not later; the six bosses take turns as the Colossus, which replaces the third world's boss, can't be downed in the run, and gives the hearts back like a boss when it leaves.
+- **W2, what is left:** (1) the Daily Challenge under Wild Run rules (`Daily.js`, `setDaily`, `_resetRun`, `_recordRun`: `this.daily` and `this.wild` together, all powers open, its own board field only; no flags and no `wk` or `wild` post); (2) `WEEK.minHp` from the damage `clumsy.mjs` now reports; (3) the Wild Run matrix with every giant (`g.wildGiant` forces one), `menus.mjs` with the week on the title and the results, `npm test`, `npm run test:perf` against `docs/perf/v60.json`; (4) README, the field list in `CLAUDE.md`, the `claude:search` text; (5) update the link, `db_list` before and after.
 
 ### The approved plan
 

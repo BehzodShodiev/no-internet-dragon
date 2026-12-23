@@ -67,6 +67,8 @@ console.log(`runs that meet the first boss: ${pct(flat, (r) => r.met > 0)}% · b
 if (A.mode === 'wild') {
   const a = pct(flat, (r) => r.choices > 0), b = pct(flat, (r) => r.met > 0), c = pct(flat, (r) => r.worlds > 1), t = med(flat.map((r) => r.t));
   console.log(`first choice ${a}% (want 90) · first boss ${b}% (want 80) · second world ${c}% (want 50) · median run ${t}s (want 120-180)`);
+  const dealt = flat.map((r) => r.dealt || 0);
+  console.log(`damage to the week's Colossus (WEEK.minHp in src/game/Week.js): a run ${med(dealt)} (median), ${Math.round(dealt.reduce((x, y) => x + y, 0) / Math.max(1, dealt.length))} (mean) · runs that meet it ${pct(flat, (r) => r.met > 2)}%`);
   const hurts = flat.flatMap((r) => r.hurts || []), by = {};
   for (const h of hurts) by[h.by] = (by[h.by] || 0) + 1;
   console.log(`hearts lost by world (to its boss): ${[1, 2, 3, 4, 5, 6, 7, 8].map((n) => `${n}: ${hurts.filter((h) => h.w === n).length} (${hurts.filter((h) => h.w === n && h.boss).length})`).join('  ')}`);

@@ -862,6 +862,53 @@ export class HUD {
     $('selected-best').textContent = wildBest ? 'Best ' + pad(wildBest) : '';
   }
 
+  /**
+   * The week: the Colossus everyone wears down, your card of days, and what happened since your last visit.
+   * c: the Colossus (null: no shared data here); next: its next reward; card: 7 stamps, Monday first; day: the next
+   * reward for days played; run: what the run just ended did ({ dealt, lines }), for the results.
+   */
+  setWeek({ c, next, card, today, day, news, run }) {
+    const pct = c ? Math.floor(100 * c.share) : 0;
+    const name = c ? nice(c.name) : '';
+    const bar = () => {
+      const b = el('div', 'wk-bar');
+      b.setAttribute('role', 'img');
+      b.setAttribute('aria-label', `${pct}% of its health is gone`);
+      const fill = el('i');
+      fill.style.width = `${pct}%`;
+      b.append(fill, ...[25, 50, 75].map((x) => { const t = el('u'); t.style.left = `${x}%`; return t; }));
+      return b;
+    };
+    const head = () => {
+      const h = el('div', 'wk-head');
+      h.append(el('b', '', name), el('span', '', c.share >= 1 ? 'DEFEATED' : `${pct}% down`));
+      return h;
+    };
+    $('week-news').textContent = news;
+    $('week-news').hidden = !news;
+    const box = $('week-boss');
+    box.hidden = !c;
+    if (c) {
+      box.replaceChildren(head(), bar(), el('small', '', next
+        ? `Everyone's hits count. At ${100 * next.need}%: +${next.pay} crystals for all who took part.`
+        : 'It fell! A new one comes on Monday.'));
+    }
+    $('week-days').replaceChildren(...[...'MTWTFSS'].map((d, i) => {
+      const li = el('li', `${card[i] ? 'on' : ''}${i === today ? ' now' : ''}`, d);
+      return li;
+    }));
+    const n = card.filter(Boolean).length;
+    $('week-days').setAttribute('aria-label', `Days played this week: ${n}`);
+    $('week-next').textContent = day ? `Play ${day.need === 1 ? 'today' : `on ${day.need} days`}: +${day.pay} crystals` : 'Card full. A new one on Monday.';
+    const o = $('over-week');
+    const show = !!run && (!!c || run.lines.length > 0);
+    o.classList.toggle('hidden', !show);
+    if (show) {
+      o.replaceChildren(...(c ? [head(), bar(), el('small', '', run.dealt ? `This run took ${num(run.dealt)} off its health.` : 'Smash, burn and hit bosses to wear it down.')] : []),
+        ...run.lines.map((t) => el('div', 'tro-new', t)));
+    }
+  }
+
   /** The very first visit: the title shows only Play and the monster until a run is done. */
   setNewcomer(on) {
     document.body.classList.toggle('newcomer', on);

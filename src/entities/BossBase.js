@@ -1,4 +1,5 @@
-// What every boss shares: the state machine (idle -> enter -> fight -> dying), hit points and the
+// What every boss shares: the state machine (idle -> enter -> fight -> dying, or -> leave for the week's Colossus, which
+// only visits: after its time it goes the way it came), hit points and the
 // phase-2 switch at half health, the attack queue with its warnings, and the rule that only one attack
 // runs at a time. A boss subclass builds its model and supplies:
 //   _enter(k, time)       pose while it arrives (k: 0..1 of ENTER_TIME)
@@ -15,7 +16,7 @@ export const MISSILE_MID = 1.95; // duck these
 
 export class BossBase {
   constructor() {
-    this.state = 'idle'; // idle | enter | fight | dying
+    this.state = 'idle'; // idle | enter | fight | dying | leave
     this.x = 40;
     this.y = 12;
     this.hp = this.maxHp = 0;
@@ -59,6 +60,10 @@ export class BossBase {
     this.group.rotation.set(0, 0, 0);
     this._start(cycle, home, opts);
     if (opts.hp) this.hp = this.maxHp = opts.hp; // the Wild Run sets its own
+    this.visit = opts.visit || 0; // the Colossus: seconds it stays (it can't be downed in one fight)
+    this.leaving = false; // set once when it turns to go (the game announces it)
+    this._size ??= this.group.scale.x; // (each model has its own scale)
+    this.group.scale.setScalar(this._size);
   }
 
   _start() {}
@@ -96,6 +101,8 @@ export class BossBase {
     this.home = ctx.home;
     this.flinch = Math.max(0, this.flinch - dt * 2.5);
     this.warnings.length = 0;
+    // the Colossus towers over the road in 3D; in 2D it is only a little bigger, or its body would hide its own shots
+    if (this.visit) this.group.scale.setScalar(this._size * (1.2 + 0.45 * (ctx.yaw / 0.85)));
     if (this.state === 'enter') {
       this._enter(Math.min(1, this.t / ENTER_TIME), time, ctx);
       if (this.t >= ENTER_TIME) { this.state = 'fight'; this.t = 0; }
@@ -105,7 +112,7 @@ export class BossBase {
       this.hold = Math.max(0, this.hold - dt);
       // the next attack waits for the cooldown and for the last attack's danger to pass (hold), which a hit
       // can't shorten (a hit during a volley can run the cooldown out before the volley has even been fired)
-      if (this.cool <= 0 && this.hold <= 0 && !this.queue.length && this._ready()) this._attack();
+      if (this.cool <= 0 && this.hold <= 0 && !this.queue.length && this._ready() && !(this.visit && this.t >= this.visit)) this._attack();
       for (let i = this.queue.length - 1; i >= 0; i--) {
         const s = this.queue[i];
         s.t -= dt;
@@ -114,6 +121,20 @@ export class BossBase {
           this.queue.splice(i, 1);
           this._fire(s, ctx);
         }
+      }
+      // a visit ends once its time is up and the last attack's danger has passed
+      if (this.visit && this.t >= this.visit && this.hold <= 0 && !this.queue.length && this._ready()) {
+        this.state = 'leave';
+        this.t = 0;
+        this.leaving = true;
+        this.warnings.length = 0;
+      }
+    } else if (this.state === 'leave') {
+      this._enter(Math.max(0, 1 - this.t / ENTER_TIME), time, ctx); // its arrival, backwards
+      if (this.t >= ENTER_TIME) {
+        this.reset();
+        ctx.onGone();
+        return;
       }
     } else if (this.state === 'dying') {
       if (this._dying(dt, ctx)) {

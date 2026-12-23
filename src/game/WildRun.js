@@ -11,6 +11,7 @@
 // (hash32(seed, 5000 + n)), the start world from hash32(seed, 4999). Rewards are never random: the cards are shown,
 // and the player picks.
 import { LEVELS } from './Stages.js';
+import { WEEK } from './Week.js';
 import { mulberry32, hash32 } from '../gfx/noise.js';
 
 export const WILD = {
@@ -102,9 +103,10 @@ const shuffle = (a, r) => {
 };
 
 export class WildRun {
-  /** opts: { seed, runs (lifetime runs before this one), level (Kaiju Level), trait (the monster's own ability), world (tests: start here) } */
-  constructor({ seed, runs = 0, level = 1, trait = null, world = 0 }) {
+  /** opts: { seed, runs (lifetime runs before this one), level (Kaiju Level), trait (the monster's own ability), world (tests: start here), giant (the week's Colossus: a boss id) } */
+  constructor({ seed, runs = 0, level = 1, trait = null, world = 0, giant = null }) {
     this.seed = seed >>> 0;
+    this.giant = giant;
     this.kaijuLevel = level;
     this.trait = trait;
     this.newcomer = runs === 0;
@@ -122,7 +124,10 @@ export class WildRun {
 
   has(id) { return this.powers.includes(id); }
 
-  /** A world's three stages: two shortened stretches and its boss (its other boss when the world comes round again). */
+  /**
+   * A world's three stages: two shortened stretches and its boss (its other boss when the world comes round again).
+   * In the third world the week's Colossus comes instead, and leaves again after a while (Week.js).
+   */
   stagesFor(world) {
     const lv = LEVELS[world - 1];
     const [a, b, boss] = lv.stages;
@@ -132,7 +137,7 @@ export class WildRun {
     return [
       { ...a, world, length: [la, la] },
       { ...b, world, length: [lb, lb] },
-      { ...boss, world, bossId: ids[Math.max(0, seen) % ids.length] },
+      this.giant && this.worlds.length === WEEK.visitWorld ? { ...boss, world, bossId: this.giant, colossus: true } : { ...boss, world, bossId: ids[Math.max(0, seen) % ids.length] },
     ];
   }
 

@@ -2,6 +2,8 @@
 // level ('best' is the Desert level and predates levels; 'l2' to 'l7' are the City, Volcano, Thornwood, Frostfall, Saltwind Harbor and Lantern Hollow).
 // Rows store only the player's opaque id; names and photos are resolved from claude.ai profiles each
 // time the board renders. Outside claude.ai (dev server, offline build) the boards stay switched off.
+import { weekOf, newerWeek, addRun } from './Week.js';
+export { weekOf };
 const TOP = 50;
 const MAX_SCORE = 999999;
 // wk and wild: the Wild Run, this week and of all time (the two boards the game opens with).
@@ -11,8 +13,6 @@ export const BOARD_FIELDS = ['best', 'l2', 'l3', 'l4', 'l5', 'l6', 'l7', 'daily'
 // kept in that stored form (this.mine).
 const DAY = 1e6;
 export const today = () => Math.floor(Date.now() / 864e5);
-/** A day's week number; weeks start on Monday (UTC). */
-export const weekOf = (day = today()) => Math.floor((day + 3) / 7);
 /** The period a board's scores belong to (null: they stand for good). */
 const periodOf = (field, day) => (field === 'daily' ? day : field === 'wk' ? weekOf(day) : null);
 /** A stored board value as a score (0 for another day's daily, or another week's). */
@@ -36,6 +36,9 @@ export class Leaderboard {
     this.me = null;
     this.mine = Object.fromEntries(BOARD_FIELDS.map((f) => [f, 0])); // your bests, per field
     this.mineExists = false;
+    this.weeks = new Map(); // id -> that player's `week` object (Week.js), from whichever board they are on
+    this.loaded = new Set(); // boards whose rows have arrived
+    this._weekDue = false; // yours has something not written yet
     // Whether your own row exists, as far as a SUCCESSFUL read says: 'exists' | 'missing' | 'unknown'.
     // Only 'missing' may create the row with set(); anything else writes with update(), which can't
     // wipe the fields it doesn't name (other levels' bests, progress).
@@ -50,6 +53,11 @@ export class Leaderboard {
 
   get enabled() {
     return this.status !== 'off';
+  }
+
+  /** Everyone's week is known (every row has the field 'best', so that board holds everyone). */
+  get weeksReady() {
+    return this.loaded.has('best') && this.loaded.has('wk');
   }
 
   async connect() {
@@ -88,7 +96,9 @@ export class Leaderboard {
             const v = decode(field, raw);
             if (v > 0) rows.push({ id: d.id, best: v });
             if (d.id === this.me) myRaw = raw;
+            this._seeWeek(d.id, d.data()?.week);
           }
+          if (!snap.metadata.fromCache) this.loaded.add(field);
           this.boards[field] = rows;
           if (myRaw > 0) this.mine[field] = Math.max(this.mine[field], periodOf(field, 0) === null ? decode(field, myRaw) : myRaw);
           this.status = 'ready';
@@ -116,9 +126,15 @@ export class Leaderboard {
         const d = s.data() || {};
         for (const f of BOARD_FIELDS) this.mine[f] = Math.max(this.mine[f], Number(d[f]) || 0);
         if (d.progress) this.remoteProgress = d.progress; // unlocks and lifetime stats from other devices
+        this._seeWeek(this.me, d.week);
       }
       this._emit();
     } catch { /* stays 'unknown': every write re-reads before touching the row */ }
+  }
+
+  /** Keeps the newest copy of a player's week (the boards' snapshots arrive in any order). */
+  _seeWeek(id, raw) {
+    if (raw && typeof raw === 'object') this.weeks.set(id, newerWeek(this.weeks.get(id), raw));
   }
 
   /**
@@ -126,7 +142,8 @@ export class Leaderboard {
    * read showed there is none; otherwise update() changes just the named fields. After a failed read the
    * row is re-read first, and if it is still unknown, update() is used (it fails harmlessly if the row is
    * missing, and the next write tries again). requireKnown: skip the write unless a read succeeded (used
-   * for progress, which must be merged with what other devices wrote before it's replaced).
+   * for progress, which must be merged with what other devices wrote before it's replaced). fields may be a
+   * function, called once the row has been read.
    */
   async _write(fields, requireKnown = false) {
     await this._mineLoaded;
@@ -135,6 +152,7 @@ export class Leaderboard {
       await this._loadMine();
     }
     if (requireKnown && !this.mineRead) return;
+    if (typeof fields === 'function') fields = fields();
     const ref = this.db.doc(`scores/${this.me}`);
     if (this.mineState === 'missing') await ref.set({ ...this.mine, ...fields });
     else await ref.update(fields);
@@ -191,11 +209,30 @@ export class Leaderboard {
     return null;
   }
 
-  /** Mirrors lifetime stats and unlocks into your row, so they follow you to other devices. Best effort. */
-  syncProgress(progress) {
+  /**
+   * Mirrors lifetime stats and unlocks into your row, so they follow you to other devices. Best effort.
+   * run ({ week, damage, hp, best }, see Week.addRun): what a finished run adds to your week, in the same write. It is
+   * added to the row as last read; if the write fails, the next one carries it.
+   */
+  syncProgress(progress, run = null) {
     if (!this.db || this.readOnly || !this.me) return;
+    let due = run;
+    const add = () => {
+      const w = due && addRun(this.weeks.get(this.me), due.week, due);
+      due = null;
+      if (w) { this.weeks.set(this.me, w); this._weekDue = true; }
+    };
+    if (this.mineRead) add();
     const write = async () => {
-      try { await this._write({ progress }, true); } catch { /* the local copy still has it */ }
+      let sent = null;
+      try {
+        await this._write(() => {
+          add();
+          sent = this._weekDue ? this.weeks.get(this.me) : null;
+          return sent ? { progress, week: sent } : { progress };
+        }, true);
+        if (sent && this.weeks.get(this.me) === sent) this._weekDue = false;
+      } catch { /* the local copy still has it */ }
     };
     this._writing = this._writing.then(write).catch(() => {});
   }

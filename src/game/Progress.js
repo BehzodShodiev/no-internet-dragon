@@ -7,7 +7,9 @@ const KEY = 'dragon.progress';
 // The Wild Run's: wildRuns, hits (hearts lost), worlds (entered by choice), bestWorld (the most in one run). Whether people
 // come back: days (played on), lastDay, playS (seconds in runs), and born = 1e5 - the first day, so that the larger value is
 // the earlier day and the usual merge keeps it.
-export const STATS = ['wildRuns', 'hits', 'worlds', 'bestWorld', 'days', 'lastDay', 'playS', 'born', 'runs', 'crystals', 'gunships', 'smashes', 'rages', 'closeCalls', 'bestScore', 'dailies', 'lastDaily',
+// The week's (see game/Week.js): s0-s6 (the last week each weekday was stamped), ck and cc (rewards paid, as week x 10 +
+// count) and bonus (the crystals those rewards paid; kept apart from the crystals collected, which are a monster's goal).
+export const STATS = ['s0', 's1', 's2', 's3', 's4', 's5', 's6', 'ck', 'cc', 'bonus', 'wildRuns', 'hits', 'worlds', 'bestWorld', 'days', 'lastDay', 'playS', 'born', 'runs', 'crystals', 'gunships', 'smashes', 'rages', 'closeCalls', 'bestScore', 'dailies', 'lastDaily',
   'xp', 'missions', 'm_kaiju', 'm_ghidorah', 'm_mothra', 'm_stormwing', 'm_rex', 'm_ramhead', 'm_dunegolem', 'm_geode', 'bestL1', 'bestL2', 'bestL3', 'bestL4', 'bestL5', 'bestL6', 'bestL7'];
 
 /** Crystals to spend for every Kaiju Level reached. */
@@ -53,9 +55,9 @@ export class Progress {
     for (const id of data?.owned || []) if (typeof id === 'string') this.owned.add(id);
   }
 
-  /** Crystals available to spend in the shop: those collected, and LEVEL_CRYSTALS for every Kaiju Level reached. */
+  /** Crystals available to spend in the shop: those collected, the week's rewards, and LEVEL_CRYSTALS for every Kaiju Level reached. */
   get balance() {
-    return Math.max(0, this.stats.crystals + LEVEL_CRYSTALS * (kaijuLevel(this.stats.xp).level - 1) - this.spent);
+    return Math.max(0, this.stats.crystals + this.stats.bonus + LEVEL_CRYSTALS * (kaijuLevel(this.stats.xp).level - 1) - this.spent);
   }
 
   /** Counts today as a day played (once), and the first one ever. */

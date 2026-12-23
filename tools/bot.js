@@ -65,7 +65,7 @@
       B.deaths++;
       B.runs++;
       B.maxScore = Math.max(B.maxScore, g.score | 0);
-      if (C) { (B.history ||= []).push({ score: g.score | 0, dist: Math.round(g.dist), t: +(g.time - runT0).toFixed(1), bosses: g.bossesDowned, met: g.bossesSeen, stage: g.stages.number, ...(g.wild ? { worlds: g.wild.depth + 1, choices: g.wild.choices, powers: [...g.wild.powers], hurts: B.hurts || [], tally: { ...g.tally }, mult: g.bestMult } : {}) }); runT0 = -1; B.hurts = []; }
+      if (C) { (B.history ||= []).push({ score: g.score | 0, dist: Math.round(g.dist), dealt: g.dealt || 0, t: +(g.time - runT0).toFixed(1), bosses: g.bossesDowned, met: g.bossesSeen, stage: g.stages.number, ...(g.wild ? { worlds: g.wild.depth + 1, choices: g.wild.choices, powers: [...g.wild.powers], hurts: B.hurts || [], tally: { ...g.tally }, mult: g.bestMult } : {}) }); runT0 = -1; B.hurts = []; }
       const near = g.obstacles.active.filter((o) => o.x > -6 && o.x < 9).map((o) => o.type + '/' + (o.ty ?? o.y).toFixed(2) + '@' + o.x.toFixed(1) + (o.dead ? 'D' : '') + (o.reflected ? 'R' : ''));
       B.log.push({ seed: g.seed, score: g.score | 0, stage: g.stages.key, loop: g.stages.cycle, speed: +g.speed.toFixed(1), y: +g.y.toFixed(2), duck: g.ducking, smashT: +g.smashT.toFixed(2), cool: +g.smashCool.toFixed(2), near });
       g.overT = 1;
