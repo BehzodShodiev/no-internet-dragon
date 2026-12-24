@@ -63,6 +63,10 @@ The game needs a browser with WebGL 2 (any current Chrome, Edge, Firefox or Safa
 - **Flags** (`src/entities/Flags.js`): a flag with a colleague's name stands where their best Wild Run of the week ended; at most 8 in a run.
 - **Since your last visit**: who passed you on the week's board, and how far the Colossus came.
 
+**Inviting colleagues** (`src/game/Share.js`). The game never sends anything; it puts words on the clipboard:
+- **Challenge a colleague**, after a Wild Run: copies "I scored 12,340 in No Internet Dragon. Beat it:" and the game's link ending in `#beat-12340`. Whoever opens that link sees the score on the title and as the score to beat during a Wild Run, until they beat it.
+- **Copy last week's results**, a button on the title that only the owner sees: the top three of last week's board, how the Colossus ended, and which one is here now.
+
 **World Tour and Boss Rush** (`src/game/Modes.js`, under Classic runs, each with its own board tab). **World Tour** now covers all seven worlds in order. Each ends with a signature fight (gunship, Dreadnought, wild Storm Wing, Ironhorn, Aurora Serpent, Tidewarden and Lanternmaw). The tour loops faster after Lantern Hollow. Existing Tour records stay on the same board. The world changes in a flash of dust during the Crystal Rush after each boss, and the pace, rules and bosses become that world's. **Boss Rush** is every boss back to back (Desert gunship, Dreadnought, City gunship, Inferno gunship, wild Storm Wing, the Ironhorn, the Aurora Serpent, Tidewarden and Lanternmaw, then round again, each tougher than the last), each in its own world, with the Crystal Rush between them and the breath full for every fight; a boss downed in under a minute earns a time bonus of 20 points a second left (times the multiplier).
 
 **Daily Challenge.** The DAILY card on the title plays today's challenge: one Wild Run a day that is the same for the whole company (days change at 00:00 UTC). The day picks the world it starts in, a featured monster (locked ones too, for that day) and the power everyone begins with; the seed deals everyone the same cards, with all 16 powers open whatever your Kaiju Level. As many attempts as you like; the best counts on the **Daily** tab of the leaderboard, which only shows today's scores, and not on the Wild Run's. Going back to the menu returns to your own monster. Playing on 7 days earns the Daily Habit trophy (`src/game/Daily.js`).
@@ -225,6 +229,7 @@ src/
   game/Game.js            state machine, physics, scoring, combos, rage, boss flow, main loop
   game/WildRun.js         the Wild Run's rules: worlds, hearts, the 16 powers, the cards
   game/Week.js            the week's rules: the Colossus, the week card, flags, news
+  game/Share.js           the challenge link and last week's results, as words to copy
   game/Modes.js           the modes: Wild Run, World Tour, Boss Rush
   game/Stages.js          the seven levels and their stage loops
   game/Patterns.js        pacing director (tempo phases, crescendo) and each stage's set pieces

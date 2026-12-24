@@ -1,6 +1,7 @@
 // The rules of the week (src/game/Week.js) in Node: the shared Colossus, the week card, flags and news.
 //   node tools/weektest.mjs
 import { WEEK, weekOf, weekday, daysLeft, giantOf, readWeek, newerWeek, addRun, colossus, marksAt, payColossus, stamps, stampDay, flagsFor, newsSince } from '../src/game/Week.js';
+import { challengeIn, challengeText, lastWeek, resultsText, GAME_LINK } from '../src/game/Share.js';
 import { weekOf as boardWeek, encode } from '../src/game/Leaderboard.js';
 import { STATS, Progress } from '../src/game/Progress.js';
 
@@ -20,13 +21,13 @@ check('days left count today', daysLeft(monday) === 7 && daysLeft(monday + 6) ==
 check('six giants take turns', new Set([0, 1, 2, 3, 4, 5].map((i) => giantOf(W + i).id)).size === 6 && giantOf(W).id === giantOf(W + 6).id);
 
 // ---------------------------------------------------------------- your own row
-const a1 = addRun(null, W, { damage: 40, hp: 1500, best: 900 });
-check('a first run starts the week', same(a1, { w: W, d: 40, h: 1500, pd: 0, ph: 0, f: 900 }), JSON.stringify(a1));
+const a1 = addRun(null, W, { damage: 40, hp: 1500, best: 900, score: 5200 });
+check('a first run starts the week', same(a1, { w: W, d: 40, h: 1500, pd: 0, ph: 0, f: 900, s: 5200, ps: 0 }), JSON.stringify(a1));
 const a2 = addRun(a1, W, { damage: 25, hp: 1500 });
-check('later runs add up, and a worse one leaves the flag', a2.d === 65 && a2.f === 900);
+check('later runs add up, and a worse one leaves the flag and the score', a2.d === 65 && a2.f === 900 && a2.s === 5200);
 const b1 = addRun(a2, W + 1, { damage: 10, hp: 1600, best: 300 });
-check('a new week starts at zero and keeps the last one', same(b1, { w: W + 1, d: 10, h: 1600, pd: 65, ph: 1500, f: 300 }), JSON.stringify(b1));
-check('two weeks on, nothing old counts', same(readWeek(a2, W + 2), { w: W + 2, d: 0, h: 0, pd: 0, ph: 0, f: 0 }));
+check('a new week starts at zero and keeps the last one', same(b1, { w: W + 1, d: 10, h: 1600, pd: 65, ph: 1500, f: 300, s: 0, ps: 5200 }), JSON.stringify(b1));
+check('two weeks on, nothing old counts', same(readWeek(a2, W + 2), { w: W + 2, d: 0, h: 0, pd: 0, ph: 0, f: 0, s: 0, ps: 0 }));
 check('a run without a hit or a new best writes nothing', addRun(a2, W, { damage: 0 }) === null);
 check('a device with a slow clock never replaces a newer week', addRun(b1, W, { damage: 99, best: 5000 }) === null);
 check('of two copies the newer one counts', newerWeek(a1, a2) === a2 && newerWeek(b1, a2) === b1 && newerWeek(null, a1) === a1 && newerWeek(undefined, undefined) === null);
@@ -98,6 +99,20 @@ check('nothing new says nothing', newsSince(m.seen, { week: W, rows: rows({ a: 9
 check('nobody passes a player without a score', newsSince({ w: W, above: [], share: 0 }, { week: W, rows: rows({ a: 9 }), me: 'me', mine: 0, share: 0 }).news === null);
 check('a new week is news', same(newsSince(m.seen, { week: W + 1, rows: [], me: 'me', mine: 0, share: 0 }).news, { week: true, passed: [], from: 0, to: 0 }));
 check('broken memory of the last visit is harmless', [{}, 5, { w: W }, { w: W, above: 'x', share: 'y' }].every((x) => { try { newsSince(x, { week: W, rows: rows({ a: 9 }), me: 'me', mine: 1, share: 0.1 }); return true; } catch { return false; } }));
+
+// ---------------------------------------------------------------- inviting colleagues (Share.js)
+check('a challenge link names the score, and nothing else is one', challengeIn('#beat-12340') === 12340 && ['', '#', '#beat-', '#beat-0', '#beat--5', '#beat-1e9', '#beat-1234567', '#beat-12a', 'beat-12', '#week', undefined].every((h) => challengeIn(h) === 0));
+const sent = challengeText(12340.7);
+check('the copied challenge opens as itself', sent === `I scored 12,340 in No Internet Dragon. Beat it: ${GAME_LINK}#beat-12340` && challengeIn(sent.slice(sent.indexOf('#'))) === 12340, sent);
+// Monday: a has played again already (its old score is in ps), b and c have not (theirs is still on the board), d is new
+const now = new Map([['a', addRun({ w: W, d: 3000, h: 4000, s: 9000 }, W + 1, { damage: 5, hp: 4000, best: 10, score: 100 })], ['b', { w: W, d: 500, h: 4000, f: 5 }], ['c', { w: W - 1, d: 900, h: 4000 }], ['d', { w: W + 1, d: 70, h: 4000, s: 800 }]]);
+const wk = new Map([['a', (W + 1) * 1e6 + 100], ['b', W * 1e6 + 12000], ['c', (W - 1) * 1e6 + 50000], ['d', (W + 1) * 1e6 + 800], ['e', W * 1e6 + 40]]);
+const last = lastWeek(now, wk, W + 1);
+check("last week's results: old scores count, this week's and older ones don't", same(last.top, [{ id: 'b', score: 12000 }, { id: 'a', score: 9000 }, { id: 'e', score: 40 }]) && last.players === 3 && last.hunters === 2 && last.share === 0.875 && last.name === giantOf(W).name, JSON.stringify(last));
+const msg = resultsText(last, (id) => id.toUpperCase(), W + 1).split('\n');
+check('as a message', msg.length === 7 && msg[1] === '1. B: 12,000' && msg[3] === '3. E: 40' && /got away with 13% of its health left/.test(msg[4]) && msg[6].endsWith(GAME_LINK), msg.join(' / '));
+check('a Colossus that fell is told so', /fell\. 2 of us/.test(resultsText({ ...last, share: 1 }, (id) => id, W + 1)) && /alone/.test(resultsText({ ...last, share: 1, hunters: 1 }, (id) => id, W + 1)));
+check('a week nobody played has no results', lastWeek(new Map([['c', { w: W - 1, d: 900, h: 4000 }]]), new Map(), W + 1) === null && lastWeek(new Map(), new Map(), W) === null);
 
 console.log(fails ? `\n${fails} check(s) failed` : '\nall rules of the week hold');
 process.exit(fails ? 1 : 0);

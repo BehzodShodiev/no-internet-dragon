@@ -37,6 +37,7 @@ export class Leaderboard {
     this.mine = Object.fromEntries(BOARD_FIELDS.map((f) => [f, 0])); // your bests, per field
     this.mineExists = false;
     this.weeks = new Map(); // id -> that player's `week` object (Week.js), from whichever board they are on
+    this.stored = new Map(); // id -> that player's `wk` as stored, so last week's scores can still be read (Share.js)
     this.loaded = new Set(); // boards whose rows have arrived
     this._weekDue = false; // yours has something not written yet
     // Whether your own row exists, as far as a SUCCESSFUL read says: 'exists' | 'missing' | 'unknown'.
@@ -96,6 +97,7 @@ export class Leaderboard {
             const v = decode(field, raw);
             if (v > 0) rows.push({ id: d.id, best: v });
             if (d.id === this.me) { myRaw = raw; this._seeProgress(d.data()?.progress); }
+            if (field === 'wk' && raw > 0) this.stored.set(d.id, raw);
             this._seeWeek(d.id, d.data()?.week);
           }
           if (!snap.metadata.fromCache) this.loaded.add(field);
@@ -222,7 +224,7 @@ export class Leaderboard {
 
   /**
    * Mirrors lifetime stats and unlocks into your row, so they follow you to other devices. Best effort.
-   * run ({ week, damage, hp, best }, see Week.addRun): what a finished run adds to your week, in the same write. It is
+   * run ({ week, damage, hp, best, score }, see Week.addRun): what a finished run adds to your week, in the same write. It is
    * added to the row as last read; if the write fails, the next one carries it.
    */
   syncProgress(progress, run = null) {

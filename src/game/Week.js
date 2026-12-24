@@ -4,9 +4,10 @@
 // This file is the rules only (no three.js, no page), so tools/weektest.mjs can check them in Node.
 //
 // What is stored, and where:
-//   scores/<id>.week   { w, d, h, pd, ph, f }, written by its player only (Leaderboard.js):
+//   scores/<id>.week   { w, d, h, pd, ph, f, s, ps }, written by its player only (Leaderboard.js):
 //                      w the week, d the damage dealt to its Colossus, h that Colossus's health, f how far the best Wild
-//                      Run of the week got; pd and ph are d and h of the week before.
+//                      Run of the week got, s its score; pd, ph and ps are d, h and s of the week before (ps because
+//                      the first run of a new week replaces the score on the board: Share.js still needs the old one).
 //   progress.stats     s0..s6: the last week that weekday (0: Monday) was stamped. ck and cc: how many of the week card's
 //                      and of the Colossus's rewards were paid, as week * 10 + count. bonus: the crystals they paid.
 //                      All of them only grow, so two devices merge by the larger value like every other stat.
@@ -43,10 +44,10 @@ const num = (v) => { v = Math.floor(Number(v)); return v > 0 && v <= MAX ? v : 0
 
 /** A stored week object as seen in a given week: last week's numbers move to pd and ph, older ones read as nothing. */
 export function readWeek(raw, week) {
-  const z = { w: week, d: 0, h: 0, pd: 0, ph: 0, f: 0 };
+  const z = { w: week, d: 0, h: 0, pd: 0, ph: 0, f: 0, s: 0, ps: 0 };
   if (!raw || typeof raw !== 'object') return z;
-  if (raw.w === week) return { w: week, d: num(raw.d), h: num(raw.h), pd: num(raw.pd), ph: num(raw.ph), f: num(raw.f) };
-  if (raw.w === week - 1) return { ...z, pd: num(raw.d), ph: num(raw.h) };
+  if (raw.w === week) return { w: week, d: num(raw.d), h: num(raw.h), pd: num(raw.pd), ph: num(raw.ph), f: num(raw.f), s: num(raw.s), ps: num(raw.ps) };
+  if (raw.w === week - 1) return { ...z, pd: num(raw.d), ph: num(raw.h), ps: num(raw.s) };
   return z;
 }
 
@@ -57,12 +58,15 @@ export function newerWeek(a, b) {
   return (Number(a.d) || 0) >= (Number(b.d) || 0) ? a : b;
 }
 
-/** Adds a run to your own week object. best: how far the run got if it is your best of the week, else 0. null: don't write. */
-export function addRun(raw, week, { damage = 0, hp = 0, best = 0 }) {
+/**
+ * Adds a run to your own week object. best: how far the run got if it is your best of the week, else 0; score: your best
+ * score of the week. null: don't write.
+ */
+export function addRun(raw, week, { damage = 0, hp = 0, best = 0, score = 0 }) {
   if (raw?.w > week) return null; // written by a device whose clock is ahead: never replace it with an older week
   const me = readWeek(raw, week);
   if (!(damage > 0) && !(best > 0)) return null;
-  return { ...me, d: Math.min(MAX, me.d + Math.max(0, Math.round(damage))), h: Math.max(me.h, num(hp)), f: num(best) || me.f };
+  return { ...me, d: Math.min(MAX, me.d + Math.max(0, Math.round(damage))), h: Math.max(me.h, num(hp)), f: num(best) || me.f, s: Math.max(me.s, num(score)) };
 }
 
 /** The Colossus as everyone's rows have it: { week, id, name, hp, damage, share (0..1), marks (reached), players }. */

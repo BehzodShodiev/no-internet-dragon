@@ -15,8 +15,11 @@ const si = s.indexOf('<script type="module"');
 const head = s.slice(0, si);
 const tag = (re) => (head.match(re) || []).length;
 const doc = /^<!DOCTYPE html>\s*<html[\s>]/i.test(s) && tag(/<!doctype/gi) === 1 && tag(/<html[\s>]/gi) === 1 && tag(/<head>/gi) === 1 && tag(/<body>/gi) === 1 && /<\/body>\s*<\/html>\s*$/i.test(s);
+// the game's own address may stand in it once, as text to copy (src/game/Share.js); it is never loaded
+const OWN = 'https://claude.ai/artifact/38LU4dJei24uvhwcSq25td';
+const own = s.split(OWN).length - 1;
 const hosts = {};
-for (const m of s.matchAll(/https?:\/\/([a-z0-9.-]+)/gi)) hosts[m[1]] = (hosts[m[1]] || 0) + 1;
+for (const m of s.replace(OWN, '').matchAll(/https?:\/\/([a-z0-9.-]+)/gi)) hosts[m[1]] = (hosts[m[1]] || 0) + 1;
 const allowedHosts = ['www.w3.org']; // XML namespaces, never fetched
 const external = Object.keys(hosts).filter((h) => !allowedHosts.includes(h));
 const count = (re) => (s.match(re) || []).length;
@@ -25,7 +28,7 @@ const gz = zlib.gzipSync(Buffer.from(s)).length;
 const checks = [
   ['one complete document', doc, doc ? 'doctype, html, head, body' : 'missing or repeated document tags'],
   ['claude:search description', /<meta name="claude:search" content="[^"]{40,600}"/.test(head), 'in the head'],
-  ['no external hosts', external.length === 0, external.join(', ') || 'none'],
+  ['no external hosts', external.length === 0, external.join(', ') || `none${own ? ", but the game's own link as text" : ''}`],
   ['no network APIs', Object.values(apis).every((v) => v === 0), JSON.stringify(apis)],
   [`gzip within ${budget} KB`, gz <= budget * 1024, `${(gz / 1024).toFixed(1)} KB gzip, ${(s.length / 1024).toFixed(0)} KB raw`],
 ];

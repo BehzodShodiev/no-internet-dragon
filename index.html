@@ -8,7 +8,7 @@
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <title>No Internet Dragon</title>
-    <meta name="claude:search" content="A browser runner game in 2D or 3D, in the style of the classic offline runner. Play a giant monster that jumps, ducks, smashes and breathes its own attack. In the Wild Run you have three hearts, beat bosses, and choose a power and the next world after each one: desert, night city, volcano, jungle, snowy pass, harbour or a hollow of glowing mushrooms. Every week the whole company wears down one giant Colossus together. Pick monsters and skins, finish missions, play the Daily Challenge, classic levels, World Tour and Boss Rush, and climb a leaderboard that starts afresh on Monday." />
+    <meta name="claude:search" content="A browser runner game in 2D or 3D, in the style of the classic offline runner. Play a giant monster that jumps, ducks, smashes and breathes its own attack. In the Wild Run you have three hearts, beat bosses, and choose a power and the next world after each one: desert, night city, volcano, jungle, snow, harbour or glowing mushrooms. Each week the whole company fights one giant Colossus. Pick monsters and skins, finish missions, play the Daily Challenge, classic levels, World Tour and Boss Rush, climb a leaderboard that starts afresh on Monday, and send a colleague a link with a score to beat." />
   </head>
   <body>
     <canvas id="scene" aria-label="Game view"></canvas>
@@ -100,6 +100,7 @@
       <div class="card">
         <div class="brand"><span class="dino" id="dino-icon" aria-hidden="true"></span>No Internet Dragon</div>
         <h1>No internet? Go stomp.</h1>
+        <p id="challenge" class="challenge" hidden></p>
         <button id="btn-start" class="primary">
           <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
           <span id="run-label">Play</span><kbd>Space</kbd>
@@ -116,6 +117,7 @@
           <p class="wk-news" id="week-news" hidden></p>
           <div id="week-boss" hidden></div>
           <div class="wk-card"><ol class="wk-days" id="week-days"></ol><small id="week-next"></small></div>
+          <button id="btn-results" class="share" type="button" hidden>Copy last week's results</button>
         </section>
         <button id="btn-daily" class="daily-card" type="button" title="Today's Daily Challenge">
           <span class="dc-tag">DAILY</span>
@@ -165,6 +167,8 @@
         </button>
         <button id="btn-menu-over" class="over-menu" type="button">Main menu</button>
       </div>
+      <button id="btn-challenge" class="share" type="button" hidden>Challenge a colleague</button>
+      <textarea id="share-text" class="hidden" readonly rows="4" aria-label="Text to copy"></textarea>
       <div id="over-route" class="over-route hidden"></div>
       <div id="over-week" class="over-week hidden" aria-label="This week's Colossus"></div>
       <div id="over-xp" class="over-xp hidden" aria-label="Kaiju XP and missions"></div>

@@ -20,8 +20,9 @@ const check = (name, ok, detail = '') => {
   if (!ok) fails++;
   console.log(`${ok ? 'pass' : 'FAIL'}  ${name}${detail ? ' · ' + detail : ''}`);
 };
-async function open(params) {
+async function open(params, hash = '') {
   const u = new URL(url);
+  u.hash = hash;
   for (const [k, v] of Object.entries(params)) u.searchParams.set(k, v);
   // (Chrome lets the old page save its progress even after the new one has started, which would undo the wipe)
   await s.evaluate(`window.__old = true; ${params.wipe ? 'Storage.prototype.setItem = () => {};' : ''}`);
@@ -232,7 +233,7 @@ check('the Colossus shows what colleagues did; looking at it pays and writes not
 const purse = () => s.evaluate('JSON.stringify([window.__game.progress.stats.crystals, window.__game.progress.balance])').then(JSON.parse);
 const purse0 = await purse();
 let w10 = await ran({ week, damage: 45, hp: 1500, best: 700 });
-check("a run's damage goes out with progress, in one update", w10.length === 1 && w10[0].op === 'update' && names(w10[0].body) === 'progress,week' && JSON.stringify(w10[0].body.week) === JSON.stringify({ w: week, d: 45, h: 1500, pd: 0, ph: 0, f: 700 }), JSON.stringify(w10.map((x) => [x.op, x.body.week])));
+check("a run's damage goes out with progress, in one update", w10.length === 1 && w10[0].op === 'update' && names(w10[0].body) === 'progress,week' && JSON.stringify(w10[0].body.week) === JSON.stringify({ w: week, d: 45, h: 1500, pd: 0, ph: 0, f: 700, s: 0, ps: 0 }), JSON.stringify(w10.map((x) => [x.op, x.body.week])));
 r = await row();
 check('and keeps every other field', r.best === 500 && r.l3 === 900 && r.l2 === 0 && r.at === 1 && r.progress.stats.crystals === 42, JSON.stringify(r));
 w10 = await ran({ week, damage: 5, hp: 1500, best: 0 });
@@ -251,7 +252,7 @@ check('a failed write writes nothing', w10.length === 0);
 w10 = await ran({ week, damage: 0, hp: 1500, best: 0 });
 check('and the next one carries it', w10.length === 1 && w10[0].body.week?.d === 80, JSON.stringify(w10.map((x) => x.body.week)));
 w10 = await ran({ week: week + 1, damage: 7, hp: 1700, best: 90 });
-check('a new week starts at zero and keeps the last one for its rewards', JSON.stringify(w10[0].body.week) === JSON.stringify({ w: week + 1, d: 7, h: 1700, pd: 80, ph: 1500, f: 90 }), JSON.stringify(w10[0]?.body.week));
+check('a new week starts at zero and keeps the last one for its rewards', JSON.stringify(w10[0].body.week) === JSON.stringify({ w: week + 1, d: 7, h: 1700, pd: 80, ph: 1500, f: 90, s: 0, ps: 0 }), JSON.stringify(w10[0]?.body.week));
 w10 = await ran({ week, damage: 7, hp: 1500, best: 90 });
 check('and an older week never comes back', w10.length === 1 && !('week' in w10[0].body));
 await open({ mockmine: '1', mockfail: 'get' });
@@ -311,6 +312,53 @@ await s.evaluate('window.__game.board._writing');
 await sleep(200);
 r = await row();
 check('and a run finished on it adds to the newer progress', mid === 5000 && r.progress.stats.xp >= 9020 && r.progress.stats.runs === 56 && r.progress.stats.crystals >= 900 && r.best === 500 && r.l3 === 900, JSON.stringify([mid, r.progress.stats.xp, r.progress.stats.runs, r.progress.stats.crystals]));
+
+// 13. a colleague's challenge link: shown on the title (a first visit too), chased in the run, beaten once, sent back
+const js = (e) => s.evaluate(`JSON.stringify(${e})`).then((v) => JSON.parse(v));
+const shown = (id) => `!!document.getElementById('${id}').offsetParent`;
+await open({ wipe: '1' }, 'beat-12340');
+await gate();
+const t13 = await js(`{ line: ${shown('challenge')} && document.getElementById('challenge').textContent, newcomer: document.body.classList.contains('newcomer'), writes: window.__mockWrites.length }`);
+check('the title shows the challenge, also on a first visit', /12,340/.test(t13.line) && t13.newcomer && t13.writes === 0, JSON.stringify(t13));
+await s.evaluate('window.__game._onJump()');
+await s.waitState('running', 30000);
+await s.evaluate('window.__game.graceT = 1e9');
+await sleep(300);
+const chip = () => js("(() => { const r = document.getElementById('rival'); return { on: !r.classList.contains('hidden'), goal: r.classList.contains('goal'), pts: r.querySelector('.pts').textContent }; })()");
+const c13 = await chip();
+check('the run shows it as the score to beat', c13.on && c13.goal && c13.pts === '12340', JSON.stringify(c13));
+await s.evaluate('window.__game.score = 12341');
+await sleep(300);
+const won = await js("({ won: window.__game.challengeWon, left: window.__game.challenge, toast: document.getElementById('toast').textContent })");
+const c14 = await chip();
+check('beating it says so, and the next colleague takes its place', won.won === 12340 && won.left === 0 && /12,340/.test(won.toast) && !c14.goal, JSON.stringify([won, c14]));
+await s.evaluate('window.__game._die()');
+await s.waitState('over', 30000);
+await s.evaluate('window.__game.hud.hideReveal?.(); window.__game.board._writing');
+await sleep(300);
+r = await row();
+check("your best score of the week is kept with the week, for Monday's results", r.week.s > 12340 && r.week.s === r.wk % 1e6 && r.week.ps === 0, JSON.stringify([r.week, r.wk]));
+const o13 = await js(`{ why: document.getElementById('over-next').textContent, button: ${shown('btn-challenge')}, score: Math.floor(window.__game.score) }`);
+check('the results say so and offer to send one back', /beat the challenge/.test(o13.why) && o13.button, JSON.stringify(o13));
+await s.evaluate("Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (t) => { window.__copied = t; } } }); document.getElementById('btn-challenge').click()");
+await sleep(100);
+const k13 = await js("[window.__copied, document.getElementById('btn-challenge').textContent, window.__game.state]");
+check('the button copies the score and the link, and starts no run', k13[0] === `I scored ${o13.score.toLocaleString('en-US')} in No Internet Dragon. Beat it: https://claude.ai/artifact/38LU4dJei24uvhwcSq25td#beat-${o13.score}` && /Copied/.test(k13[1]) && k13[2] === 'over', JSON.stringify(k13));
+await s.evaluate("navigator.clipboard.writeText = async () => { throw new Error('refused'); }; document.getElementById('btn-challenge').click()");
+await sleep(100);
+const f13 = await js(`(() => { const t = document.getElementById('share-text'); return [!!t.offsetParent, t.value === window.__copied, t.selectionEnd - t.selectionStart === t.value.length]; })()`);
+check('where copying is refused, the text stands ready to copy by hand', f13.every(Boolean), JSON.stringify(f13));
+await s.evaluate('window.__game._toTitle()');
+const hash = async (h) => { await s.evaluate(`location.hash = '${h}'`); await sleep(100); return js(`[window.__game.challenge, ${shown('challenge')}]`); };
+const h13 = [await hash('beat-50000'), await hash('beat-12340'), await hash('nothing')];
+check('a new link asks again; a beaten one and other names do not', JSON.stringify(h13) === '[[50000,true],[0,false],[0,false]]', JSON.stringify(h13));
+// the owner's Monday message
+await s.evaluate("navigator.clipboard.writeText = async (t) => { window.__copied = t; }; document.getElementById('btn-results').click()");
+await sleep(100);
+const m13 = await js(`[${shown('btn-results')}, window.__copied]`);
+check("the owner can copy last week's results", m13[0] && /^1\. Farrukh Aliev: 99,000$/m.test(m13[1]) && /got away with 47%/.test(m13[1]) && !/12,34/.test(m13[1]), JSON.stringify(m13));
+const n13 = await js(`(() => { const g = window.__game; g.board.isOwner = false; g._renderWeek(); return ${shown('btn-results')}; })()`);
+check('nobody else sees that button', n13 === false);
 
 await s.close();
 await close();

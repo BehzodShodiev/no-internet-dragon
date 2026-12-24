@@ -102,7 +102,10 @@ const menus = ({ session, evaluate, click, snapshot, resize, check }) => (async 
   await evaluate('window.__game.hud.setNewcomer(true);1');
   await check('newcomer', ['#btn-start', '#btn-monsters']);
   assert(await evaluate("['#classic', '#btn-daily', '.missions'].every((s) => [...document.querySelectorAll('#title-screen ' + s)].every((e) => !e.getClientRects().length))"), 'a newcomer sees only Play and the monster');
-  await evaluate('window.__game.hud.setNewcomer(false);1');
+  // someone who opens a colleague's challenge sees it above Play
+  await evaluate('window.__game.hud.setChallenge(123456);1');
+  await check('challenge', ['#challenge', '#btn-start']);
+  await evaluate('window.__game.hud.setChallenge(0); window.__game.hud.setNewcomer(false);1');
   // the week, with its longest texts (nothing shared runs here, so the numbers are made up)
   const week = (run) => `window.__game.hud.setWeek({ c: { name: 'COLOSSAL AURORA SERPENT', share: 0.63, marks: 2 }, next: { need: 0.75, pay: 80 }, card: [1,1,0,1,0,0,0].map(Boolean), today: 4, day: { need: 5, pay: 100 },
     news: 'Aleksandra Konstantinopolskaya and 11 others passed you. The Colossus went from 31% to 63% down.', run: ${run} })`;
@@ -112,6 +115,13 @@ const menus = ({ session, evaluate, click, snapshot, resize, check }) => (async 
   await evaluate(`document.querySelector('#title-screen').classList.add('hidden'); document.querySelector('#gameover').classList.remove('hidden');
     ${week("{ dealt: 1234, lines: ['Day 5 of your week: +100 crystals', \"Last week's Colossus: +300 crystals\"] }")};1`);
   await check('weekOver', ['#over-week .wk-bar', '#over-week small', '#over-week .tro-new:last-child'], "document.querySelector('#over-week').scrollIntoView({block:'center'})");
+  // challenging a colleague, and the text to copy by hand where the clipboard is refused
+  await evaluate("document.querySelector('#btn-challenge').hidden = false; document.querySelector('#gameover').scrollTop = 0;1");
+  await check('invite', ['#btn-restart', '#btn-challenge'], "document.querySelector('#btn-challenge').scrollIntoView({block:'center'})");
+  await evaluate("(async () => { navigator.clipboard.writeText = async () => { throw 1; }; await window.__game.hud.copy('btn-challenge', 'I scored 123,456 in No Internet Dragon. Beat it: https://example.invalid/artifact/0123456789012345678901#beat-123456'); return 1; })()");
+  await check('copyByHand', ['#share-text'], "document.querySelector('#share-text').scrollIntoView({block:'center'})");
+  assert(await evaluate("(() => { const t = document.querySelector('#share-text'); return t.selectionEnd - t.selectionStart === t.value.length; })()"), 'the text to copy is selected');
+  await evaluate("document.querySelector('#share-text').classList.add('hidden'); document.querySelector('#btn-challenge').hidden = true;1");
   await evaluate("document.querySelector('#gameover').classList.add('hidden'); document.querySelector('#title-screen').classList.remove('hidden');1");
   await click('#classic summary');
   await check('classicTop', ['#levels button:first-child'], "document.querySelector('#levels').scrollIntoView({block:'center'})");

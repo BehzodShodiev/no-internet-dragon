@@ -27,6 +27,7 @@ import { dailyFor, dayId } from './Daily.js';
 import { MODES, worldLevel, timeBonus } from './Modes.js';
 import { WildRun, WILD, POW, POWER, POWERS } from './WildRun.js';
 import { WEEK, colossus, giantOf, payColossus, stampDay, stamps, nextMark, nextDay, newsSince, flagsFor } from './Week.js';
+import { challengeIn, challengeText, lastWeek, resultsText } from './Share.js';
 import { Flags } from '../entities/Flags.js';
 import { SKINS } from '../entities/Skins.js';
 import { MONSTERS } from '../entities/Monsters.js';
@@ -163,6 +164,8 @@ export class Game {
     const savedMonster = MONSTERS.find((m) => m.id === store.get('dragon.monster', 'rex')); // new players start as the Pixel Rex
     this.monster = savedMonster && this.progress.isUnlocked(savedMonster) ? savedMonster : MONSTERS[0];
     this.preview = false; // the owner trying a locked monster
+    this.challenge = 0; // the score a colleague's link asks you to beat (Share.js), until you do
+    this.challengeWon = 0; // the one this run beat
     this.skinIndex = Math.min(SKINS.length - 1, Math.max(0, SKINS.findIndex((k) => k.id === store.get('dragon.skin', 'classic'))));
     // other monsters' chosen skins (the Kaiju's stays in skinIndex and 'dragon.skin', as before)
     this.skinIdx = {};
@@ -335,6 +338,7 @@ export class Game {
     this.xpRun = null;
     this.rivalRow = null;
     this.passToastT = 0;
+    this.challengeWon = 0;
     this.toldPB = false;
     this.warnCount = 0;
     this.smashT = 0;
@@ -1039,6 +1043,8 @@ export class Game {
     this.hud.setSkin(this.skinIndex);
     this.selectMonster(this.monster.id);
     this.setMode('wild');
+    this._readChallenge();
+    window.addEventListener('hashchange', () => this._readChallenge());
     this.hud.setHi(this.hi);
     this.hud.setScore(0, 0);
     this.hud.setView(this.rig.mode);
@@ -1323,6 +1329,11 @@ export class Game {
       if (e.target.id === 'gameover') this._onJump();
     });
     click('btn-menu-over', () => this._toTitle());
+    click('btn-challenge', () => this.hud.copy('btn-challenge', challengeText(this.score)));
+    click('btn-results', () => {
+      const b = this.board, last = lastWeek(b.weeks, b.stored, weekOf());
+      if (last) this.hud.copy('btn-results', resultsText(last, (id) => b.profiles[id]?.name || 'A colleague', weekOf()));
+    });
     click('pause-sound', () => this.toggleMute());
     click('pause-music', () => this.toggleMusic());
     click('btn-resume', () => this.togglePause(false));
@@ -1591,6 +1602,8 @@ export class Game {
    */
   _overWhy() {
     const n = (v) => Math.floor(v).toLocaleString('en-US');
+    if (this.challengeWon) return { k: 1, text: `You beat the challenge of ${n(this.challengeWon)}. Send one back!` };
+    if (this.challenge && this.wild && !this.daily) return { k: this.score / this.challenge, text: `The challenge of ${n(this.challenge)}: ${n(this.challenge + 1 - Math.floor(this.score))} points to go` };
     const list = [];
     const b = this.board, f = this.level.field, st = this.progress.stats;
     if (b.status === 'ready') {
@@ -1623,7 +1636,7 @@ export class Game {
   _overExtra() {
     const t = this.tally;
     const rows = [['Distance', t.distance], ['Smashes', t.smash], ['Close calls', t.close], ['Crystals', t.crystal], ['Burned', t.burn], ['Bosses', t.boss]];
-    return { rows, why: this._overWhy(), wild: this.wild, instant: this.reducedMotion || !!this.sim, trophies: (this.newTrophies || []).map((a) => a.name),
+    return { rows, why: this._overWhy(), wild: this.wild, canChallenge: !!this.wild && !this.daily && this.score >= 1, instant: this.reducedMotion || !!this.sim, trophies: (this.newTrophies || []).map((a) => a.name),
       xp: this.xpRun, missions: this.missions.list(), canSwap: this.missions.canSwap() };
   }
 
@@ -1901,9 +1914,10 @@ export class Game {
     if (!this.sim) {
       this.progress.save();
       // (the flag stands where the best Wild Run of the week ended: asked before this score is posted)
-      const best = this.wild && !this.daily && s > this.board.myBest('wk') ? Math.floor(this.dist) : 0;
+      const mine = this.board.myBest('wk'), wild = this.wild && !this.daily;
+      const best = wild && s > mine ? Math.floor(this.dist) : 0;
       const week = weekOf(this.runDay);
-      this.board.syncProgress(this.progress.toJSON(), { week, damage: this.dealt, hp: colossus(this.board.weeks.values(), week).hp, best });
+      this.board.syncProgress(this.progress.toJSON(), { week, damage: this.dealt, hp: colossus(this.board.weeks.values(), week).hp, best, score: wild ? Math.max(s, mine) : 0 });
     }
     if (unlocked.length) {
       const m = unlocked[0];
@@ -2110,6 +2124,7 @@ export class Game {
       if (!this.sim) store.set('dragon.seen', JSON.stringify(seen));
     }
     if (over) this.weekNews = null;
+    this.hud.setResults(b.isOwner && b.weeksReady && !!lastWeek(b.weeks, b.stored, week));
     this.hud.setWeek({ c, next: c && nextMark(c), card, today: (today() + 3) % 7, day: nextDay(card.filter(Boolean).length), news: this._weekNews(), run: over ? this.weekRun : null });
   }
 
@@ -2174,12 +2189,29 @@ export class Game {
     this.hud.renderBoards(b, this.level, this.state === 'over' || this.state === 'dying' ? this.lastRun : null);
   }
 
-  /** Live rival chip during a run, and a cheer when a colleague is overtaken. */
+  /** The challenge in the page's address (a link ending in #beat-12340), unless this browser already beat it. */
+  _readChallenge() {
+    const n = challengeIn(location.hash);
+    this.challenge = n && store.get('dragon.beat') !== String(n) ? n : 0;
+    this.hud.setChallenge(this.challenge);
+  }
+
+  /** Live rival chip during a run (a challenge comes first), and a cheer when it or a colleague is overtaken. */
   _updateRival(realDt) {
     const b = this.board;
     const f = this.level.field;
     this.passToastT -= realDt;
-    if (b.status !== 'ready' || !b.rows(f).some((r) => r.id !== b.me)) return this.hud.setRival(b, null, false);
+    let goal = this.wild && !this.daily ? this.challenge : 0;
+    if (goal && Math.floor(this.score) > goal) {
+      this.challengeWon = goal;
+      this.challenge = goal = 0;
+      if (!this.sim) store.set('dragon.beat', String(this.challengeWon));
+      this.hud.setChallenge(0);
+      this.passToastT = 2.6;
+      this.hud.toast(`Challenge beaten: ${this.challengeWon.toLocaleString('en-US')}`, 2600, 1);
+      this.audio.passed();
+    }
+    if (b.status !== 'ready' || !b.rows(f).some((r) => r.id !== b.me)) return this.hud.setRival(b, null, false, goal);
     const rv = b.rival(f, this.score);
     const prev = this.rivalRow;
     if (prev && rv?.id !== prev.id && this.score > prev.best && this.passToastT <= 0) {
@@ -2188,7 +2220,7 @@ export class Game {
       this.audio.passed();
     }
     this.rivalRow = rv;
-    this.hud.setRival(b, rv, !rv);
+    this.hud.setRival(b, rv, !rv, goal);
   }
 
   /** Soft contact patches under the monster (smaller as it leaves the ground) and what stands on the track. */

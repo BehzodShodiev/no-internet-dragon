@@ -394,6 +394,8 @@ export class HUD {
       d.append(el('span', '', label), el('b', '', Math.round(pts).toLocaleString('en-US')));
       return d;
     }));
+    $('btn-challenge').hidden = !extra.canChallenge;
+    $('share-text').classList.add('hidden');
     const nx = document.getElementById('over-next');
     nx.classList.toggle('hidden', !extra.why);
     nx.replaceChildren();
@@ -551,19 +553,55 @@ export class HUD {
   }
 
   // ------------------------------------------------------------------ leaderboard
-  /** The colleague to beat next; null hides the chip. top = you're ahead of everyone. */
-  setRival(board, row, top) {
+  /** The colleague to beat next; null hides the chip. top = you're ahead of everyone. goal: a challenge's score, shown instead. */
+  setRival(board, row, top, goal = 0) {
     const r = this.el.rival;
-    const id = top ? '#top' : row?.id ?? null;
+    const id = goal ? '#goal' : top ? '#top' : row?.id ?? null;
     if (id === this._rivalId) return;
     this._rivalId = id;
     r.classList.toggle('hidden', !id);
     if (!id) return;
-    r.classList.toggle('top', !!top);
+    r.classList.toggle('goal', !!goal);
+    r.classList.toggle('top', !!top && !goal);
+    if (goal) {
+      r.querySelector('.lbl').textContent = 'CHALLENGE';
+      r.querySelector('.nm').textContent = 'Score to beat';
+      r.querySelector('.pts').textContent = pad(goal);
+      return;
+    }
     r.querySelector('.lbl').textContent = top ? 'YOU LEAD THE COMPANY' : 'NEXT TO BEAT';
     r.querySelector('.nm').textContent = top ? board.name(board.me) : board.name(row.id);
     r.querySelector('img').src = board.avatar(top ? board.me : row.id) || BLANK;
     r.querySelector('.pts').textContent = top ? '' : pad(row.best);
+  }
+
+  /** The title's line about a challenge link that was opened (0: none). */
+  setChallenge(score) {
+    $('challenge').hidden = !score;
+    if (score) $('challenge').textContent = `You've been challenged. Beat ${num(score)} in a Wild Run!`;
+  }
+
+  /** The owner's button that copies last week's results. */
+  setResults(on) {
+    $('btn-results').hidden = !on;
+  }
+
+  /** Puts text on the clipboard and says so on the button; where that isn't allowed, shows it ready to copy by hand. */
+  async copy(id, text) {
+    const b = $(id), field = $('share-text');
+    field.classList.add('hidden');
+    let ok = true;
+    try { await navigator.clipboard.writeText(text); } catch { ok = false; }
+    b.dataset.label ||= b.textContent;
+    b.textContent = ok ? 'Copied. Paste it in a chat' : 'Copy the text below';
+    clearTimeout(this._copyTimer);
+    this._copyTimer = setTimeout(() => { b.textContent = b.dataset.label; }, 3500);
+    if (ok) return;
+    b.after(field);
+    field.value = text;
+    field.classList.remove('hidden');
+    field.focus();
+    field.select();
   }
 
   resetRival() {
