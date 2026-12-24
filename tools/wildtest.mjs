@@ -185,11 +185,13 @@ check('the nearest leaves time to react', (await ev('Math.min(...__game.obstacle
 // hearts: a real obstacle at the monster's feet
 const bump = async () => {
   await ev(`(() => { const g = __game; g.graceT = 0; g.hurtT = 0; g.wild.sand = 0; g.sandLeft = 0; for (const o of g.obstacles.active) o.dead = true;
-    const o = g.obstacles._spawnRock(); o.y = 0; o.x = 1.2; g.obstacles.active.push(o); window.__hit = o; g._setChain(12); })()`);
-  return until('window.__hit.dead', 3000);
+    const o = g.obstacles._spawnRock(); o.y = 0; o.x = 1.2; g.obstacles.active.push(o); window.__hit = o; g._setChain(12);
+    // (what the hit left behind, in its own frame: on a busy machine the next crystal can be in before this test looks)
+    window.__after = null; const look = () => { if (o.dead) window.__after = [g.state, g.wild.hearts, g.chain]; else requestAnimationFrame(look); }; requestAnimationFrame(look); })()`);
+  return until('window.__after', 3000);
 };
 await ev("__game.wild.powers.length = 0; __game._applyPowers(); __game.wild.powers.push('magnet'); __game.rageT = 0");
-check('a hit takes a heart and the combo, and breaks what was hit', (await bump()) && same(await js('[__game.state, __game.wild.hearts, __game.chain]'), ['running', 2, 0]));
+check('a hit takes a heart and the combo, and breaks what was hit', (await bump()) && same(await js('window.__after'), ['running', 2, 0]), JSON.stringify([await js('window.__after'), await js('__game.chain')]));
 check('and gives a moment of safety', (await ev('__game.graceT')) > 0.5);
 await bump();
 check('one heart left', same(await js('[__game.state, __game.wild.hearts]'), ['running', 1]));
