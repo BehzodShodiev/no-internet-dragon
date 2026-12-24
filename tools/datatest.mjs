@@ -289,6 +289,29 @@ await s.evaluate('window.__game.hud.hideReveal?.(); window.__game._toTitle()');
 const t11 = await s.evaluate('JSON.stringify({ daily: !!window.__game.daily, monster: window.__game.monster.id, field: window.__game.level.field, short: window.__game.level.short })').then(JSON.parse);
 check('the title is back on the Wild Run, with your own monster', !t11.daily && t11.monster === 'kaiju' && t11.field === 'wk', JSON.stringify(t11));
 
+// 12. a page left open on one device while you play on another: what it writes later never undoes the other's progress
+await open({ mockmine: '1', wipe: '1' });
+await gate();
+const other = (stats, more = {}) => s.evaluate(`(async () => { const db = await window.claude.use('db'), d = window.__mockDocs.get('scores/u_me');
+  await db.doc('scores/u_me').update({ progress: { ...d.progress, stats: { ...d.progress?.stats, ...${JSON.stringify(stats)} }, unlocked: ['kaiju', 'mothra'] }, ...${JSON.stringify(more)} }); window.__mockWrites.length = 0; return 1; })()`);
+await other({ xp: 5000, crystals: 700, runs: 40 }, { week: { w: week, d: 60, h: 4000, pd: 0, ph: 0, f: 0 } });
+await sleep(500);
+await s.evaluate('window.__game.board._writing');
+r = await row();
+const w12 = await writes();
+check('an open page that pays a reward keeps what the other device wrote', w12.length >= 1 && r.progress.stats.bonus === 100 && r.progress.stats.xp === 5000 && r.progress.stats.crystals === 700 && r.progress.stats.runs === 40 && r.progress.unlocked.includes('mothra') && r.week.d === 60, JSON.stringify([w12.length, r.progress.stats.xp, r.progress.stats.crystals, r.progress.unlocked]));
+await s.evaluate('window.__game._onJump()');
+await s.waitState('running', 30000);
+await other({ xp: 9000, crystals: 900, runs: 55 });
+await sleep(300);
+const mid = await s.evaluate('window.__game.progress.stats.xp');
+await s.evaluate('(() => { const g = window.__game; g.score = 900; g.dist = 200; g.crystalsRun = 0; g._die(); return 1; })()');
+await s.waitState('over', 30000);
+await s.evaluate('window.__game.board._writing');
+await sleep(200);
+r = await row();
+check('and a run finished on it adds to the newer progress', mid === 5000 && r.progress.stats.xp >= 9020 && r.progress.stats.runs === 56 && r.progress.stats.crystals >= 900 && r.best === 500 && r.l3 === 900, JSON.stringify([mid, r.progress.stats.xp, r.progress.stats.runs, r.progress.stats.crystals]));
+
 await s.close();
 await close();
 console.log(fails ? `\n${fails} check(s) failed` : '\nall data checks passed');

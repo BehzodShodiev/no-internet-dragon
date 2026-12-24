@@ -95,7 +95,7 @@ export class Leaderboard {
             const raw = Number(d.data()?.[field]) || 0;
             const v = decode(field, raw);
             if (v > 0) rows.push({ id: d.id, best: v });
-            if (d.id === this.me) myRaw = raw;
+            if (d.id === this.me) { myRaw = raw; this._seeProgress(d.data()?.progress); }
             this._seeWeek(d.id, d.data()?.week);
           }
           if (!snap.metadata.fromCache) this.loaded.add(field);
@@ -125,11 +125,22 @@ export class Leaderboard {
       if (s.exists) {
         const d = s.data() || {};
         for (const f of BOARD_FIELDS) this.mine[f] = Math.max(this.mine[f], Number(d[f]) || 0);
-        if (d.progress) this.remoteProgress = d.progress; // unlocks and lifetime stats from other devices
+        this._seeProgress(d.progress);
         this._seeWeek(this.me, d.week);
       }
       this._emit();
     } catch { /* stays 'unknown': every write re-reads before touching the row */ }
+  }
+
+  /**
+   * Your row's progress: unlocks and lifetime stats from your other devices. It is a new object whenever it changed, also
+   * while the page is open, and the game takes it in before it writes its own (Game._mergeRemote).
+   */
+  _seeProgress(p) {
+    const key = p && typeof p === 'object' ? JSON.stringify(p) : '';
+    if (!key || key === this._progressKey) return;
+    this._progressKey = key;
+    this.remoteProgress = p;
   }
 
   /** Keeps the newest copy of a player's week (the boards' snapshots arrive in any order). */

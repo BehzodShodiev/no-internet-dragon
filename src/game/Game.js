@@ -1880,6 +1880,7 @@ export class Game {
       this.progress.add('dailies');
       this.progress.max('lastDaily', this.daily.day);
     }
+    this._mergeRemote();
     const run = (this.lastRun = { score: s, posted: false, seed: this.seed });
     this.progress.add('runs');
     if (this.wild) this.progress.add('wildRuns');
@@ -2124,12 +2125,21 @@ export class Game {
   }
 
   // ------------------------------------------------------------------ leaderboard
+  /**
+   * Takes in what your other devices wrote to your row, also while this page stays open: what this page writes later is
+   * the whole of your progress, so it must never be older than the row. True if anything was new.
+   */
+  _mergeRemote() {
+    const p = this.board.remoteProgress;
+    if (!p || p === this._merged) return false;
+    this._merged = p;
+    return this.progress.merge(p);
+  }
+
   _onBoard() {
     const b = this.board;
     if (b.isOwner && this.state !== 'loading') this._prebuildMonsters(1000); // the owner can preview every monster
-    if (b.remoteProgress && !this._mergedRemote) {
-      this._mergedRemote = true;
-      this.progress.merge(b.remoteProgress);
+    if (this.state !== 'running' && this.state !== 'choice' && this.state !== 'paused' && this._mergeRemote()) {
       this.progress.check(MONSTERS);
       this.progress.save();
       this.hud.renderMonsters(this.progress, this.monster.id, b.isOwner);
@@ -2925,7 +2935,7 @@ export class Game {
     const b = this.boss;
     if (b.leaving) {
       b.leaving = false;
-      this._colossusLeaves();
+      if (this.state === 'running') this._colossusLeaves(); // (after a run's last hit its score is final)
     }
     if (b.visit && b.state === 'fight') this.hud.setBoss(this._giantName(), Math.max(0, Math.ceil((b.visit - b.t) / 2)), Math.ceil(b.visit / 2)); // (its bar is the time left)
     else if (b.active && b.state === 'fight') this.hud.setBoss(b.title(this.level.id, this.bossesDowned + 1), b.hp, b.maxHp);
@@ -2942,7 +2952,6 @@ export class Game {
     this.score += pts;
     this.tally.boss += pts;
     this._popup(`+${pts}`, 2, 3.6, 'big');
-    this.hud.setBoss('', 0, 1);
     this.hud.banner('IT RETREATS', took ? `${took} DAMAGE` : 'UNTIL NEXT TIME', 'clear');
     this.audio.music?.stinger('clear');
     this._roar(1.6, 0.9);
