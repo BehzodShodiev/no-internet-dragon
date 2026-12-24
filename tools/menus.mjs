@@ -103,6 +103,16 @@ const menus = ({ session, evaluate, click, snapshot, resize, check }) => (async 
   await check('newcomer', ['#btn-start', '#btn-monsters']);
   assert(await evaluate("['#classic', '#btn-daily', '.missions'].every((s) => [...document.querySelectorAll('#title-screen ' + s)].every((e) => !e.getClientRects().length))"), 'a newcomer sees only Play and the monster');
   await evaluate('window.__game.hud.setNewcomer(false);1');
+  // the week, with its longest texts (nothing shared runs here, so the numbers are made up)
+  const week = (run) => `window.__game.hud.setWeek({ c: { name: 'COLOSSAL AURORA SERPENT', share: 0.63, marks: 2 }, next: { need: 0.75, pay: 80 }, card: [1,1,0,1,0,0,0].map(Boolean), today: 4, day: { need: 5, pay: 100 },
+    news: 'Aleksandra Konstantinopolskaya and 11 others passed you. The Colossus went from 31% to 63% down.', run: ${run} })`;
+  await evaluate(week('null') + ';1');
+  await check('week', ['#week-news', '#week-boss .wk-bar', '#week-days', '#week-next'], "document.querySelector('#week').scrollIntoView({block:'center'})");
+  assert(await evaluate("(() => { const w = document.querySelector('#week'); return w.scrollWidth <= w.clientWidth + 1 && [...w.querySelectorAll('*')].every((e) => e.getBoundingClientRect().right <= w.getBoundingClientRect().right + 1); })()"), 'the week stays inside its box');
+  await evaluate(`document.querySelector('#title-screen').classList.add('hidden'); document.querySelector('#gameover').classList.remove('hidden');
+    ${week("{ dealt: 1234, lines: ['Day 5 of your week: +100 crystals', \"Last week's Colossus: +300 crystals\"] }")};1`);
+  await check('weekOver', ['#over-week .wk-bar', '#over-week small', '#over-week .tro-new:last-child'], "document.querySelector('#over-week').scrollIntoView({block:'center'})");
+  await evaluate("document.querySelector('#gameover').classList.add('hidden'); document.querySelector('#title-screen').classList.remove('hidden');1");
   await click('#classic summary');
   await check('classicTop', ['#levels button:first-child'], "document.querySelector('#levels').scrollIntoView({block:'center'})");
   await check('classicEnd', ['#btn-tour', '#btn-rush'], "document.querySelector('#btn-tour').scrollIntoView({block:'center'})");

@@ -877,7 +877,7 @@ export class Game {
     return Math.max(day === dayId() ? score || 0 : 0, this.board.myBest('daily'));
   }
 
-  /** The title's Daily card: today's level, monster and modifier, and your best today. */
+  /** The title's Daily card: today's monster, starting power and first world, and your best today. */
   _renderDaily() {
     const d = dailyFor(dayId());
     const $ = (id) => document.getElementById(id);

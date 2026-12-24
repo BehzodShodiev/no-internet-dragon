@@ -33,7 +33,7 @@ export const weekday = (day = day0()) => (((day + 3) % 7) + 7) % 7;
 export const daysLeft = (day = day0()) => 7 - weekday(day);
 
 /** The bosses take turns as the week's Colossus (ids of Game.bosses). */
-const GIANTS = [['ironhorn', 'IRONHORN'], ['stormwing', 'STORM WING'], ['tidewarden', 'TIDEWARDEN'], ['serpent', 'AURORA SERPENT'], ['lanternmaw', 'LANTERNMAW'], ['gunship', 'GUNSHIP']];
+export const GIANTS = [['ironhorn', 'IRONHORN'], ['stormwing', 'STORM WING'], ['tidewarden', 'TIDEWARDEN'], ['serpent', 'AURORA SERPENT'], ['lanternmaw', 'LANTERNMAW'], ['gunship', 'GUNSHIP']];
 export function giantOf(week) {
   const [id, name] = GIANTS[((week % GIANTS.length) + GIANTS.length) % GIANTS.length];
   return { id, name: `COLOSSAL ${name}` };

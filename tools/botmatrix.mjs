@@ -13,6 +13,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Session, sleep } from './lib/cdp.mjs';
 import { serve, args } from './lib/server.mjs';
+import { GIANTS } from '../src/game/Week.js';
 
 const A = args();
 const list = (v, d) => (v ? String(v).split(',').map((x) => x.trim()).filter(Boolean) : d);
@@ -41,7 +42,8 @@ if (dailyN) {
     let n = 0;
     for (const seed of seeds) for (const view of views) for (const monster of monsters) {
       const hard = n % 2 === (view === '3d' ? 1 : 0);
-      jobs.push({ mode, view, monster, seed: seed + n, level: 1, world: (n++ % 7) + 1, cards: hard ? 'hard' : '', powers: A.powers ? list(A.powers) : hard ? ['turbo'] : [] });
+      // (every boss takes its turn as the week's Colossus, whatever the week; --giant <id>: always that one)
+      jobs.push({ mode, view, monster, seed: seed + n, level: 1, giant: A.giant || GIANTS[n % GIANTS.length][0], world: (n++ % 7) + 1, cards: hard ? 'hard' : '', powers: A.powers ? list(A.powers) : hard ? ['turbo'] : [] });
     }
   }
 } else for (const seed of seeds) for (const level of levels) for (const view of views) for (const monster of monsters) jobs.push({ level, view, monster, seed });
@@ -64,7 +66,7 @@ async function runJob(s, j) {
       return JSON.stringify({ level: g.level.id, monster: g.monster.id, seed: g.seedBase, mod: g.daily.power.id }); })()`);
     Object.assign(j, JSON.parse(d));
   }
-  const setup = j.daily ? j.monster : await s.evaluate(`(() => { const g = window.__game; ${j.mode === 'wild' ? `g.wildStart = ${j.world}; window.__cards = '${j.cards}'; window.__powers = ${JSON.stringify(j.powers)};` : ''} ${j.mode ? `g.setMode('${j.mode}');` : `g.selectLevel(${j.level - 1}, true);`}
+  const setup = j.daily ? j.monster : await s.evaluate(`(() => { const g = window.__game; ${j.mode === 'wild' ? `g.wildStart = ${j.world}; g.wildGiant = '${j.giant}'; window.__cards = '${j.cards}'; window.__powers = ${JSON.stringify(j.powers)};` : ''} ${j.mode ? `g.setMode('${j.mode}');` : `g.selectLevel(${j.level - 1}, true);`}
     if (g.rig.mode !== '${j.view}') { g.rig.setMode('${j.view}'); g.rig.raw = g.rig.blend = '${j.view}' === '3d' ? 1 : 0; g.hud.setView('${j.view}'); }
     g.selectMonster('${j.monster}', true); return g.monster.id + '/' + g.level.id + '/' + g.rig.mode; })()`);
   if (typeof setup !== 'string' || !setup.startsWith(j.monster)) return { ...j, error: 'setup ' + JSON.stringify(setup) };
@@ -105,7 +107,7 @@ await Promise.all(Array.from({ length: Math.min(workers, jobs.length) }, async (
       try { r = await runJob(s, j); } catch (e) { r = { ...j, error: String(e) }; }
     }
     results.push(r);
-    const tag = j.mode === 'wild' ? `wild ${j.view} ${j.monster.padEnd(9)} seed ${j.seed} from ${j.world}${j.powers.length ? ` +${j.powers}` : ''}${j.cards ? ` ${j.cards}` : ''}` : j.mode ? `${j.mode} ${j.view} ${j.monster.padEnd(8)}` : j.daily ? `day ${j.daily} ${j.mod} L${j.level} ${j.view} ${String(j.monster).padEnd(8)}` : `L${j.level} ${j.view} ${j.monster.padEnd(8)} seed ${j.seed}`;
+    const tag = j.mode === 'wild' ? `wild ${j.view} ${j.monster.padEnd(9)} seed ${j.seed} from ${j.world}, ${j.giant}${j.powers.length ? ` +${j.powers}` : ''}${j.cards ? ` ${j.cards}` : ''}` : j.mode ? `${j.mode} ${j.view} ${j.monster.padEnd(8)}` : j.daily ? `day ${j.daily} ${j.mod} L${j.level} ${j.view} ${String(j.monster).padEnd(8)}` : `L${j.level} ${j.view} ${j.monster.padEnd(8)} seed ${j.seed}`;
     if (r.error) console.log(`ERROR ${tag}: ${r.error}`);
     else console.log(`${r.deaths ? 'FAIL ' : r.timedOut ? 'SLOW ' : 'pass '} ${tag}: ${r.deaths} deaths, ${r.worlds ? `world ${r.worlds}` : `loop ${r.loops}`}, ${r.gameTime}s game, score ${r.score}, ${r.gunships} gunships${r.glides ? `, ${r.glides} glides` : ''}`);
     if (r.deaths) for (const d of r.log) console.log('   death:', JSON.stringify(d));
